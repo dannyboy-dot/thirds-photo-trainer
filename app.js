@@ -34,7 +34,7 @@ function levelInfo(xp = S.xp) {
 
 const ALL_ITEMS = SECTIONS.flatMap((s) => s.items.map((it) => Object.assign(it, { sec: s.id })));
 const byId = (id) => ALL_ITEMS.find((i) => i.id === id);
-const ideaObj = (k, i) => { const [t, how, ex] = IDEAS[k][i]; return { id: `${k}:${i}`, t, how, ex, place: k }; };
+const ideaObj = (k, i) => { const [t, how, ex, pic] = IDEAS[k][i]; return { id: `${k}:${i}`, t, how, ex, pic, place: k }; };
 const allIdeas = () => Object.keys(IDEAS).flatMap((k) => IDEAS[k].map((_, i) => ideaObj(k, i)));
 const vbOf = (spec) => (spec && spec.opts && spec.opts.vb) || [0, 0, 300, 200];
 
@@ -45,6 +45,20 @@ function specScene(spec, ov = false, label = 'Illustration') {
 }
 function itemScene(it, { ov = false, bad = false } = {}) {
   return specScene(bad ? it.bad : it.scene, ov, it.name);
+}
+/* draw thumbnails only when they come near the screen */
+let LAZY_IO = {};
+function lazyThumbs(root, make) {
+  const key = root.id;
+  if (LAZY_IO[key]) LAZY_IO[key].disconnect();
+  const fill = (el) => { el.innerHTML = make(el.dataset.lazy); el.removeAttribute('data-lazy'); };
+  const els = [...root.querySelectorAll('[data-lazy]')];
+  if (!('IntersectionObserver' in window)) { els.forEach(fill); return; }
+  const io = new IntersectionObserver((entries) => {
+    for (const en of entries) if (en.isIntersecting) { io.unobserve(en.target); fill(en.target); }
+  }, { root, rootMargin: '400px 0px' });
+  els.forEach((el) => io.observe(el));
+  LAZY_IO[key] = io;
 }
 function sceneBox(spec, inner, cls = '') {
   const vb = vbOf(spec);
@@ -109,7 +123,8 @@ function openIdea(id) {
   const html = `
     <div class="pagebar"><button class="back" data-act="back">‹ Today</button></div>
     <div class="page-body lesson idea-page">
-      <figure class="hero focus">${sceneBox(ex.scene, itemScene(ex, { ov: true }))}</figure>
+      <figure class="hero focus">${sceneBox(idea.pic, specScene(idea.pic, true, idea.t))}</figure>
+      ${idea.pic.ov ? `<button class="toggle" data-act="toggle-ov" aria-pressed="true">Hide guide</button>` : ''}
       <p class="meta">${place.name}</p>
       <h1>${idea.t}</h1>
       <h3 class="ex-h">Example</h3>
@@ -156,7 +171,7 @@ function renderToday() {
       const it = ideaObj(S.place, i), ex = byId(it.ex) || byId('thirds');
       const saved = S.list.some((x) => x.t === it.t);
       return `<button class="idearow ${saved ? 'saved' : ''}" data-act="idea" data-id="${it.id}">
-        <div class="ithumb">${itemScene(ex)}</div>
+        <div class="ithumb" data-lazy="${it.id}"></div>
         <div><b>${it.t}</b><span>${ex.name}</span></div>
       </button>`;
     }).join('')}</div>
@@ -181,6 +196,7 @@ function renderToday() {
     </div>
     <div class="lvl"><div class="lvl-head"><b>${lv.name}</b><span>${lv.next ? `${lv.toGo} XP to ${lv.next}` : `${S.xp} XP`}</span></div><div class="bar"><i style="width:${Math.round(lv.pct * 100)}%"></i></div></div>
   </section>`;
+  lazyThumbs($('#v-today'), (id) => { const [k, n] = id.split(':'), it = ideaObj(k, +n); return specScene(it.pic, false, it.t); });
 }
 
 /* ================= Learn ================= */
@@ -194,7 +210,7 @@ function renderLearn() {
     if (pics.length) {
       h += `<div class="cards">${pics.map((it) => `
         <button class="card ${S.read[it.id] ? 'read' : ''}" data-open="${it.id}">
-          <div class="thumb">${itemScene(it)}</div>
+          <div class="thumb" data-lazy="${it.id}"></div>
           <span>${it.name}</span>
         </button>`).join('')}</div>`;
     }
@@ -205,6 +221,7 @@ function renderLearn() {
     h += '</section>';
   }
   $('#v-learn').innerHTML = h;
+  lazyThumbs($('#v-learn'), (id) => itemScene(byId(id)));
 }
 
 function openItem(id, replace = false) {
@@ -664,7 +681,7 @@ function nextRound() {
 }
 
 /* ================= Camera ================= */
-const GUIDES = [['off', 'Off'], ['thirds', 'Thirds'], ['phi', 'Phi grid'], ['spiral', 'Spiral'], ['diagonals', 'Diagonals'], ['center', 'Center']];
+const GUIDES = [['off', 'Off'], ['thirds', 'Thirds'], ['phi', 'Phi grid'], ['spiral', 'Spiral'], ['diagonals', 'Golden triangle'], ['armature', 'Armature'], ['rabatment', 'Rabatment'], ['center', 'Center']];
 const Cam = { stream: null, facing: 'environment', ov: 'thirds', spiralO: 0, diagFlip: false, level: false, want: false, challenge: null, roll: 0 };
 const video = $('#video');
 
@@ -678,7 +695,7 @@ function renderGuides() {
   $('#guides').innerHTML = GUIDES.map(([id, label]) => {
     let l = label;
     if (id === 'spiral' && Cam.ov === 'spiral') l = 'Spiral ↻';
-    if (id === 'diagonals' && Cam.ov === 'diagonals') l = 'Diagonals ↔';
+    if (id === 'diagonals' && Cam.ov === 'diagonals') l = 'Golden triangle ↔';
     return `<button class="chip ${Cam.ov === id ? 'on' : ''}" data-act="guide" data-id="${id}">${l}</button>`;
   }).join('');
   const ch = $('#camChallenge');

@@ -1,6 +1,6 @@
 // Network-first service worker: fresh when online, works offline after the first visit.
-const CACHE = 'thirds-v4';
-const ASSETS = ['./', './index.html', './style.css', './app.js', './scenes.js', './content.js', './manifest.webmanifest', './icon-180.png', './icon-512.png'];
+const CACHE = 'thirds-v5';
+const ASSETS = ['./', './index.html', './style.css', './app.js', './scenes.js', './content.js', './manifest.webmanifest', './icon-180.png', './icon-512.png', './grain.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)));

@@ -2,12 +2,12 @@
 
 A pocket trainer for shot framing, built as an iPhone web app.
 
-- **Today**: a daily assignment, an idea generator by location, and a shot list.
-- **Learn**: 92 short lessons on composition (28 techniques), shot sizes, camera angles, light, general tips and habits, digital camera settings (exposure, aperture, shutter, ISO, modes, metering, focus, white balance and more) and iPhone camera habits, each with an illustration and guide overlay.
+- **Today**: a daily assignment, 59 shot ideas sorted by place (home, walk, city, nature, night, people), each with its own illustrated example, and a shot list.
+- **Learn**: 97 short lessons on composition (33 techniques, including harmonic armature, rabatment, the rule of odds, figure to ground and juxtaposition), shot sizes, camera angles, light, general tips and habits, digital camera settings (exposure, aperture, shutter, ISO, modes, metering, focus, white balance and more) and iPhone camera habits, each with an illustration and guide overlay.
 - **Train**: drag-the-subject, horizon, level, name-the-technique, A/B and exposure drills, with XP and levels.
-- **Camera**: live composition guides (thirds, phi grid, golden spiral, diagonals, center), a level, a practice roll, and a review mode for photos from your library.
+- **Camera**: live composition guides (thirds, phi grid, golden spiral, golden triangle, harmonic armature, rabatment, center), a level, a practice roll, and a review mode for photos from your library.
 
-Everything is drawn in SVG and runs offline after the first visit. Photos taken in the app stay on the device (IndexedDB).
+Everything is drawn in SVG, with gradients, haze, soft shadows and film grain, and runs offline after the first visit. Photos taken in the app stay on the device (IndexedDB).
 
 ## Install on iPhone
 
