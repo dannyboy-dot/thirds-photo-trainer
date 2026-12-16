@@ -173,9 +173,10 @@ function renderToday() {
 /* ================= Learn ================= */
 function renderLearn() {
   const readN = ALL_ITEMS.filter((i) => S.read[i.id]).length;
-  let h = `<header class="top"><div><h1>Learn</h1><p class="sub">${readN} of ${ALL_ITEMS.length} lessons read</p></div></header>`;
+  let h = `<header class="top"><div><h1>Learn</h1><p class="sub">${readN} of ${ALL_ITEMS.length} lessons read</p></div></header>
+    <nav class="chips jump">${SECTIONS.map((s) => `<button class="chip" data-act="jump" data-id="${s.id}">${s.title}</button>`).join('')}</nav>`;
   for (const s of SECTIONS) {
-    h += `<section class="block"><h2 class="h2">${s.title}</h2><p class="blurb">${s.blurb}</p>`;
+    h += `<section class="block" id="sec-${s.id}"><h2 class="h2">${s.title}</h2><p class="blurb">${s.blurb}</p>`;
     const pics = s.items.filter((it) => it.scene), plain = s.items.filter((it) => !it.scene);
     if (pics.length) {
       h += `<div class="cards">${pics.map((it) => `
@@ -918,7 +919,8 @@ document.addEventListener('click', async (e) => {
   if (!el) return;
   const act = el.dataset.act, id = el.dataset.id;
   switch (act) {
-    case 'back': popPage(); break;
+    case 'jump': { const sec = $('#sec-' + id); if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); break; }
+      case 'back': popPage(); break;
     case 'mark-daily': {
       const k = dayKey();
       if (S.done[k]) delete S.done[k]; else { S.done[k] = 1; toast(streak() > 1 ? `${streak()} days in a row.` : 'Assignment done. See you tomorrow.'); }

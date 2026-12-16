@@ -384,6 +384,7 @@ function overlay(spec, w, h, x0 = 0, y0 = 0) {
         for (const q of p) dots.push(q);
         break;
       }
+      case 'path': L.push(o.d); break;
       case 'hline': ln(0, o.y, w, o.y); break;
       case 'vline': ln(o.x, 0, o.x, h); break;
       case 'arrow': {
@@ -549,3 +550,44 @@ function expoApply(svg, st, err) {
   svg.querySelectorAll(`#${id}-x feComponentTransfer > *`).forEach((n) => n.setAttribute('slope', p.slope.toFixed(3)));
   svg.querySelector('.ex-noise').setAttribute('opacity', p.noise.toFixed(3));
 }
+
+/* ---------- more composition pieces ---------- */
+DRAW.path = (e, c) => `<path d="${e.d}" fill="${e.c || c.pal.near}"${e.o != null ? ` opacity="${e.o}"` : ''}/>`;
+DRAW.rect = (e) => `<rect x="${e.x}" y="${e.y}" width="${e.w}" height="${e.h}" rx="${e.rx || 0}" fill="${e.c}"${e.o != null ? ` opacity="${e.o}"` : ''}/>`;
+DRAW.skyline = (e, c) => {
+  let seed = e.seed || 11, s = '';
+  const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  for (let x = -20; x < 320;) {
+    const w = 18 + rnd() * 26, h = 30 + rnd() * 70;
+    s += `<rect x="${r1(x)}" y="${r1(e.y - h)}" width="${r1(w)}" height="${r1(h + 2)}" fill="${e.c || c.pal.sil}"/>`;
+    for (let wy = e.y - h + 6; wy < e.y - 6; wy += 9) {
+      for (let wx = x + 4; wx < x + w - 5; wx += 7) if (rnd() < .22) s += `<rect x="${r1(wx)}" y="${r1(wy)}" width="3" height="4" fill="#f6cf86" opacity=".85"/>`;
+    }
+    x += w + 1;
+  }
+  return s;
+};
+DRAW.blurfg = (e, c) => {
+  const id = c.id + 'bl' + (c.n++);
+  c.defs.push(`<filter id="${id}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5"/></filter>`);
+  const col = e.c || '#1f3326';
+  const leaves = [[-6, 40, 40, 18, 30], [10, 90, 46, 16, -20], [-4, 150, 44, 20, 40], [20, 190, 50, 18, -10], [292, 10, 44, 16, -35], [270, -6, 40, 15, 10], [306, 60, 40, 16, 60]];
+  return `<g filter="url(#${id})" fill="${col}">${leaves.map(([x, y, rx, ry, a]) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" transform="rotate(${a} ${x} ${y})"/>`).join('')}</g>`;
+};
+DRAW.facade = (e) => {
+  const B = e.k === 'keystone' ? [[62, 196], [238, 196], [200, 14], [100, 14]] : [[88, 196], [212, 196], [212, 14], [88, 14]];
+  const at = (u, v) => { // v=0 bottom, v=1 top
+    const bx = B[0][0] + (B[1][0] - B[0][0]) * u, by = B[0][1];
+    const tx = B[3][0] + (B[2][0] - B[3][0]) * u, ty = B[3][1];
+    return [bx + (tx - bx) * v, by + (ty - by) * v];
+  };
+  let s = `<path d="M${B.map((p) => p.join(',')).join(' L')} Z" fill="#c9b9a3"/>`;
+  const cols = 4, rows = 7;
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const u0 = (i + .25) / cols, u1 = (i + .75) / cols, v0 = (j + .2) / rows, v1 = (j + .7) / rows;
+    const q = [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)];
+    s += `<path d="M${q.map((p) => p.map(r1).join(',')).join(' L')} Z" fill="#3d4a5c"/>`;
+  }
+  const d0 = at(.4, 0), d1 = at(.6, 0), d2 = at(.6, .1), d3 = at(.4, .1);
+  return s + `<path d="M${[d0, d1, d2, d3].map((p) => p.map(r1).join(',')).join(' L')} Z" fill="#5a3d2e"/>`;
+};

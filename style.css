@@ -346,3 +346,7 @@ figcaption { font-size: 14px; font-weight: 600; margin-top: 6px; }
 .effects { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .effects span { font-size: 13px; padding: 4px 10px; border-radius: 12px; background: var(--surface-2); color: var(--ink); }
 .goal { font-size: 15px; color: var(--muted); margin-bottom: 12px; padding-left: 12px; border-left: 3px solid var(--acc); }
+.chips.jump { margin: 4px 0 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.chips.jump::-webkit-scrollbar { display: none; }
+.chips.jump .chip { flex: none; }
+.block[id^="sec-"] { scroll-margin-top: 12px; }

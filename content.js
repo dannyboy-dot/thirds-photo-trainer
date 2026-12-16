@@ -434,11 +434,165 @@ const DSLR = [
   },
 ];
 
+const PORTRAIT_VB = { vb: [36, 8, 128, 128] };
+const MORE_COMP = [
+  {
+    id: 'color', name: 'Color contrast', cam: 'thirds',
+    sum: 'Put a subject against a color that’s opposite it on the color wheel. Orange on blue, red on green, yellow on purple.',
+    body: [
+      'Complementary colors make each other look stronger, so the subject jumps forward. A person in a red coat against green trees, or an orange door on a blue wall, needs no other trick.',
+      'When subject and background share a color, the subject disappears into it. Look for contrast before you press the shutter.',
+    ],
+    try: 'Find one bright object and place it against its opposite color: a yellow leaf on a purple car, an orange on a blue towel.',
+    scene: { els: [{ t: 'wall', c2: '#2f6f78', floor: '#24484d' }, { t: 'figure', shirt: '#e8862f' }], opts: PORTRAIT_VB, ov: { t: 'thirds', dots: false } },
+    bad: { els: [{ t: 'wall', c2: '#2f6f78', floor: '#24484d' }, { t: 'figure', shirt: '#3a7d86' }], opts: PORTRAIT_VB, why: 'The shirt nearly matches the wall, so the person melts into the background.' },
+  },
+  {
+    id: 'scale', name: 'Show scale', cam: 'thirds',
+    sum: 'Put something of known size, usually a person, next to something huge. Suddenly the size is real.',
+    body: [
+      'Without a reference, a giant tree, a cliff or a wave could be any size. A small human figure tells the viewer exactly how big it is.',
+      'Keep the person small and on a third, and make sure they stand out by tone or color.',
+    ],
+    try: 'Ask a friend to stand near something big and walk back until they look tiny in the frame.',
+    scene: { els: [{ t: 'sky', pal: 'day' }, { t: 'hills', y: 170, amp: 3, c: '#7a8ea3' }, { t: 'ground', y: 178, c: '#2f4038' }, { t: 'tree', x: 115, y: 179, h: 150, c: '#1d2a30' }, { t: 'person', x: 205, y: 179, h: 24, f: -1, c: '#b5463a' }], opts: DAY, ov: 'thirds' },
+    bad: { els: [{ t: 'sky', pal: 'day' }, { t: 'hills', y: 170, amp: 3, c: '#7a8ea3' }, { t: 'ground', y: 178, c: '#2f4038' }, { t: 'tree', x: 150, y: 179, h: 150, c: '#1d2a30' }], opts: DAY, why: 'With nothing to compare it to, the tree could be three meters tall or thirty.' },
+  },
+  {
+    id: 'silhouette', name: 'Silhouettes', cam: 'thirds',
+    sum: 'Shoot a subject against a bright sky and let it go black. The shape tells the whole story.',
+    body: [
+      'Put the light source behind your subject and expose for the sky: tap the bright area and drag the brightness down. Everything in front turns into a dark shape.',
+      'Silhouettes only work when the outline is clear. Show people side-on, with space between arms and body, and keep shapes from overlapping.',
+    ],
+    try: 'At sunset, get low so a friend is outlined fully against the sky. Ask them to jump, stretch or point.',
+    scene: { els: [{ t: 'sky', top: '#3a3557', mid: '#c4808a', low: '#f6b97c' }, { t: 'sun', x: 150, y: 150, r: 18 }, { t: 'ground', y: 158, c: '#0e0f13' }, { t: 'person', x: 200, y: 159, h: 62, f: -1, c: '#0e0f13' }, { t: 'tree', x: 62, y: 159, h: 52, k: 'pine', c: '#0e0f13' }], ov: { t: 'thirds', dots: false } },
+    bad: { els: [{ t: 'sky', top: '#3a3557', mid: '#c4808a', low: '#f6b97c' }, { t: 'sun', x: 150, y: 150, r: 18 }, { t: 'ground', y: 158, c: '#0e0f13' }, { t: 'tree', x: 62, y: 159, h: 52, k: 'pine', c: '#0e0f13' }, { t: 'person', x: 70, y: 159, h: 62, f: -1, c: '#0e0f13' }], why: 'The figure overlaps the tree, so the two shapes merge into one dark blob.' },
+  },
+  {
+    id: 'puddle', name: 'Reflections', cam: 'center',
+    sum: 'Puddles, windows and calm water give you a second picture inside the first.',
+    body: [
+      'After rain, get your phone or camera almost onto the ground next to a puddle. A tiny puddle can hold a whole building.',
+      'Decide how much to show. A full mirror works as symmetry; a sliver of reflection under the real scene adds mystery.',
+    ],
+    try: 'After the next rain, find a puddle and shoot it with the lens a few centimeters above the water.',
+    scene: { els: [{ t: 'reflect', y: 138, els: [SKY, { t: 'skyline', y: 138 }] }], ov: { t: 'hline', y: 138 } },
+  },
+  {
+    id: 'scurve', name: 'S-curves', cam: 'thirds',
+    sum: 'A winding road, river or path draws a slow, graceful route through the picture.',
+    body: [
+      'Straight leading lines pull the eye fast. S-curves lead it gently, back and forth, through the whole frame.',
+      'Get higher to see more of the curve. A hill, a bridge or a staircase is often enough.',
+    ],
+    try: 'Find a winding path or river and climb a little higher so the whole curve shows.',
+    scene: { els: [{ t: 'sky', pal: 'day' }, { t: 'hills', y: 70, amp: 5, c: '#7a8ea3' }, { t: 'ground', y: 76, c: '#3b5240' }, { t: 'path', d: 'M95,200 C20,170 250,150 165,118 C120,102 175,90 158,80 L166,80 C190,92 140,104 178,118 C300,150 70,170 205,200 Z', c: '#7c9cbb' }, { t: 'tree', x: 70, y: 110, h: 26, k: 'pine', c: '#22332a' }, { t: 'tree', x: 240, y: 96, h: 20, k: 'pine', c: '#22332a' }], opts: DAY, ov: { t: 'path', d: 'M150,200 C60,170 270,150 172,118 C135,104 176,92 162,80' } },
+  },
+  {
+    id: 'haze', name: 'Layers of haze', cam: 'thirds',
+    sum: 'Distant hills fade into the sky. Stack them in the frame and you get depth for free.',
+    body: [
+      'Air softens and lightens faraway things, so each ridge is paler than the one in front. Mist, fog and sunrise make the effect strong.',
+      'A telephoto lens compresses the ridges so they stack tightly. Shoot toward the light for the strongest fade.',
+    ],
+    try: 'On a hazy or misty morning, zoom in on rows of hills or buildings and count the layers.',
+    scene: { els: [{ t: 'sky', top: '#2c3654', mid: '#8a7f9c', low: '#e9c0a0' }, { t: 'sun', x: 210, y: 70, r: 10 }, { t: 'mountains', y: 200, pts: [[0, 96], [60, 80], [130, 98], [200, 84], [300, 100]], c: '#b6a3b2' }, { t: 'mountains', y: 200, pts: [[0, 118], [80, 100], [150, 120], [240, 104], [300, 116]], c: '#8a7c98' }, { t: 'mountains', y: 200, pts: [[0, 140], [50, 128], [140, 146], [220, 126], [300, 142]], c: '#5c5574' }, { t: 'mountains', y: 200, pts: [[0, 166], [90, 152], [180, 170], [260, 156], [300, 162]], c: '#2c2a3c' }, { t: 'tree', x: 72, y: 160, h: 26, k: 'pine', c: '#1a1924' }] },
+  },
+  {
+    id: 'through', name: 'Shoot through something', cam: 'thirds',
+    sum: 'Put leaves, grass or glass right in front of the lens. It blurs into a soft, colored frame.',
+    body: [
+      'Foreground blur makes the viewer feel hidden in the scene, looking in. It also hides messy edges.',
+      'Get the lens very close to the leaves and focus on the subject behind them. A wide aperture or portrait mode makes the blur softer.',
+    ],
+    try: 'Hold a branch or a few blades of grass almost touching the lens and photograph someone through it.',
+    scene: { els: [{ t: 'sky', pal: 'day' }, { t: 'hills', y: 130, amp: 5, c: '#7a8ea3' }, { t: 'ground', y: 140, c: '#3b5240' }, { t: 'person', x: 190, y: 141, h: 46, f: -1 }, { t: 'blurfg' }], opts: DAY, ov: { t: 'thirds', dots: false } },
+  },
+  {
+    id: 'shadows', name: 'Shadows as subjects', cam: 'diagonals',
+    sum: 'When the sun is low, shadows stretch long. Make the shadow the subject.',
+    body: [
+      'Early and late in the day, shadows can be ten times longer than the person casting them. Shoot from above or toward the sun and the shadow becomes a strong graphic shape.',
+      'Hard midday light makes short, crisp shadows: try railings, stairs and patterns on walls instead.',
+    ],
+    try: 'An hour before sunset, photograph your own shadow on a wall or a road. Make it interesting without showing yourself.',
+    scene: { els: [{ t: 'sky', top: '#6c7fa6', mid: '#c7a3a0', low: '#f2c690' }, { t: 'sun', x: 282, y: 48, r: 9 }, { t: 'ground', y: 62, c: '#c89a63' }, { t: 'poly', pts: [[186, 121], [196, 121], [74, 204], [28, 204]], c: '#5e432a' }, { t: 'person', x: 192, y: 122, h: 48, f: -1, c: '#2a2420' }], ov: { t: 'lines', pts: [[191, 121, 50, 204]] } },
+  },
+  {
+    id: 'verticals', name: 'Keep verticals straight', cam: 'thirds',
+    sum: 'Tilting the camera up at a building makes its walls lean inward. Keep the camera level.',
+    body: [
+      'When you point up, vertical lines converge and the building looks like it’s falling backward. Hold the camera level and step back, or shoot from higher up.',
+      'If you can’t avoid it, fix it later: the Photos app and most editors have a perspective or keystone tool. Or tilt up hard on purpose so it clearly looks intended.',
+    ],
+    try: 'Photograph a building with the camera perfectly level. Use the level to check, and crop the extra ground later.',
+    scene: { els: [{ t: 'sky', pal: 'day' }, { t: 'facade', k: 'straight' }, { t: 'ground', y: 196, c: '#3a4148' }], opts: DAY, ov: { t: 'lines', pts: [[88, 0, 88, 200], [212, 0, 212, 200]] } },
+    bad: { els: [{ t: 'sky', pal: 'day' }, { t: 'facade', k: 'keystone' }, { t: 'ground', y: 196, c: '#3a4148' }], opts: DAY, why: 'The walls lean inward because the camera was tilted up. It looks like the building is tipping over.' },
+  },
+  {
+    id: 'edges', name: 'Check the edges', cam: 'thirds',
+    sum: 'Before you shoot, run your eye around the border. Cut-off objects poking in pull attention away.',
+    body: [
+      'Half a car, a lamp post or a stranger’s elbow at the edge of the frame is a magnet for the eye. Move a step, zoom a little or wait.',
+      'If you can’t avoid something, either include it fully or crop it out completely.',
+    ],
+    try: 'For your next ten photos, trace the four edges with your eyes before pressing the shutter.',
+    scene: { els: [SKY, { t: 'hills', y: 128, amp: 7, f: .025 }, { t: 'ground', y: 140 }, { t: 'tree', x: 112, y: 141, h: 78 }, { t: 'person', x: 205, y: 141, h: 30, f: -1 }], ov: { t: 'box', x: 4, y: 4, w: 292, h: 192 } },
+    bad: { els: [SKY, { t: 'hills', y: 128, amp: 7, f: .025 }, { t: 'ground', y: 140 }, { t: 'tree', x: -14, y: 160, h: 96 }, { t: 'tree', x: 112, y: 141, h: 78 }, { t: 'person', x: 205, y: 141, h: 30, f: -1 }, { t: 'pole', x: 282, top: 30, c: '#101216' }], why: 'Half a tree on the left and a lamp post on the right are cut off at the edges, and the eye keeps getting pulled to them.' },
+  },
+  {
+    id: 'bright', name: 'Watch for bright spots', cam: 'thirds',
+    sum: 'The eye goes to the brightest part of a picture first. Make sure that’s your subject.',
+    body: [
+      'A bright window, a white sign or a patch of sky in a corner competes with your subject. Move so it leaves the frame, or put your subject in front of it.',
+      'You can also darken the edges when editing. A light vignette quietly pushes attention toward the middle.',
+    ],
+    try: 'Before a portrait, squint at the scene. Whatever is brightest is where people will look first.',
+    scene: { els: [{ t: 'wall' }, { t: 'figure' }], opts: PORTRAIT_VB, ov: { t: 'thirds', dots: false } },
+    bad: { els: [{ t: 'wall' }, { t: 'rect', x: 128, y: 8, w: 40, h: 46, c: '#fbfaf3' }, { t: 'rect', x: 146, y: 8, w: 3, h: 46, c: '#4b5060' }, { t: 'figure' }], opts: PORTRAIT_VB, why: 'The bright window in the corner pulls the eye away from the face.' },
+  },
+  {
+    id: 'balance', name: 'Visual balance', cam: 'thirds',
+    sum: 'Big, dark or bright things feel heavy. Balance a heavy subject with something smaller on the other side.',
+    body: [
+      'Think of the frame as a seesaw. A large tree on the left can be balanced by a small house or a person on the right, the way a child can balance an adult who sits closer to the middle.',
+      'Balance isn’t symmetry. Off-center balance feels more alive than a mirror image.',
+    ],
+    try: 'Find a big subject, put it on one third, and look for something small to fill the opposite side.',
+    scene: { els: [{ t: 'sky', pal: 'day' }, { t: 'hills', y: 140, amp: 5, c: '#7a8ea3' }, { t: 'ground', y: 150, c: '#2f4038' }, { t: 'tree', x: 80, y: 151, h: 104, c: '#1d2a30' }, { t: 'house', x: 226, y: 152, s: 1.3, c: '#1d2a30' }], opts: DAY, ov: { t: 'thirds', dots: false } },
+    bad: { els: [{ t: 'sky', pal: 'day' }, { t: 'hills', y: 140, amp: 5, c: '#7a8ea3' }, { t: 'ground', y: 150, c: '#2f4038' }, { t: 'tree', x: 80, y: 151, h: 104, c: '#1d2a30' }, { t: 'house', x: 132, y: 152, s: 1.3, c: '#1d2a30' }], opts: DAY, why: 'Everything heavy sits on the left half, so the frame feels lopsided and the right side looks empty by accident.' },
+  },
+];
+COMPOSITION.push(...MORE_COMP);
+
+const TIPS = [
+  { id: 'keepfew', name: 'Take lots, keep few', sum: 'Professionals keep maybe one frame in twenty. The skill is in choosing.', body: ['Shoot more variations than feels necessary, then delete hard. Showing five great photos beats showing fifty good ones.', 'When choosing, ask which one you’d still show someone in a year.'] },
+  { id: 'workscene', name: 'Work the scene', sum: 'Don’t take one shot and leave. Move around the subject.', body: ['Start wide to set the scene, then go medium, then close on a detail. Walk around it, crouch, step on something. The best angle is rarely the first one.', 'A useful habit: for any subject worth shooting, take at least five different frames.'], try: 'Pick one ordinary object and make ten photos of it that all look different.' },
+  { id: 'moment', name: 'Find the frame, then wait', sum: 'Set up a good background and wait for life to walk into it.', body: ['Street photographers call it fishing. Find interesting light, a doorway or a pattern, frame it, and wait for a person, a bird or a bike to pass through the right spot.', 'Patience turns a nice background into a photo with a story.'] },
+  { id: 'story', name: 'Know what it’s about', sum: 'Before you shoot, say what the photo is about in a few words.', body: ['If you can’t, the viewer won’t know either. “Old man feeding pigeons” gives you a subject, so you know what to include and what to leave out.', 'Context tells stories: a runner alone is a portrait; a runner with the finish line is an event.'] },
+  { id: 'simplify', name: 'Simplify', sum: 'Remove things until nothing else can go.', body: ['Most weak photos have too much in them. Step closer, change angle, or use a plainer background until only what matters is left.', 'Ask of every element: does this help? If not, get it out of the frame.'] },
+  { id: 'lightfirst', name: 'Look for light first', sum: 'Great light makes an ordinary subject special. Flat light makes a great subject ordinary.', body: ['Go out early or late, and notice where light falls: patches of sun, glowing windows, rim light on hair. Then find a subject for that light.', 'Overcast days are great for portraits and flowers: the whole sky is one soft light.'] },
+  { id: 'people', name: 'Photographing people', sum: 'Talk to them. Relaxed people take better photos than posed ones.', body: ['Ask before photographing strangers up close, and smile. With friends, keep chatting while you shoot and give simple directions: turn your shoulders, look past me, now look at me.', 'The best shot often comes right after the “real” one, when they laugh or relax.'], try: 'Next portrait, keep shooting for ten seconds after you say “got it.”' },
+  { id: 'kidspets', name: 'Kids and pets', sum: 'Get down to their eye level and be patient.', body: ['Kneel or lie down so you’re at their height. Use burst mode and a fast shutter, because they never stop moving.', 'Hold a toy or treat just above the lens to get them looking at the camera.'] },
+  { id: 'food', name: 'Food', sum: 'Side or back light from a window, and shoot from above or at a low 45°.', body: ['Flat dishes like pizza look best straight down. Tall things like burgers and drinks look best from the side. Wipe the plate edges and add a hand, a fork or a missing bite for life.', 'Turn off overhead lights and use window light from the side or behind.'] },
+  { id: 'landscape', name: 'Landscapes', sum: 'Foreground, good light, and coming back.', body: ['Include something near the lens, shoot in the first and last hour of light, and check the weather: storms clearing are often the most dramatic.', 'Return to the same place in different seasons and conditions. The best landscape photos are rarely taken on the first visit.'] },
+  { id: 'street', name: 'Street photography', sum: 'Be quiet, patient and respectful.', body: ['Stand still somewhere interesting and let people come to you. A small camera or phone draws less attention.', 'Laws about photographing people in public differ by country. Respect anyone who says no, and avoid photographing people in vulnerable moments.'] },
+  { id: 'nightshoot', name: 'Shooting at night', sum: 'Steady the camera, and shoot at blue hour, not black night.', body: ['The 20–40 minutes after sunset give deep blue skies with glowing lights: much better than a pitch-black sky. Rest the camera on something, or use a tripod and the 2-second timer.', 'Wet streets double every light. Rain at night is a gift.'] },
+  { id: 'editing', name: 'Editing in five steps', sum: 'A simple order that works in Photos, Lightroom or Snapseed.', steps: ['Straighten and crop. Fix the horizon and tighten the frame.', 'Set exposure so the important parts look right.', 'Adjust contrast, highlights and shadows.', 'Fix white balance so whites look white (or warm, if you want).', 'Add a little saturation or vibrance, then stop. Less is more.'], body: [] },
+  { id: 'project', name: 'Start a project', sum: 'A theme gives every walk a purpose.', body: ['Try one photo a day for a month, only one color, only doors, only one lens or zoom setting. Limits make you more creative.', 'Projects also make it easy to see your progress over time.'] },
+  { id: 'study', name: 'Study great photos', sum: 'Look at work you love and ask why it works.', body: ['Where is the subject placed? Where does the light come from? What’s left out? Try recreating a photo you admire to learn how it was made.', 'Photo books and exhibitions teach more than gear reviews.'] },
+  { id: 'judge', name: 'Judge photos the next day', sum: 'Right after shooting you remember the moment, not the photo.', body: ['Give it a day, then look again with fresh eyes. You’ll notice crooked horizons and messy edges you missed, and sometimes a shot you nearly deleted turns out to be the best.'] },
+  { id: 'backup', name: 'Back up your photos', sum: 'Follow the 3-2-1 rule: three copies, on two kinds of storage, one somewhere else.', body: ['For example: your phone or computer, an external drive, and a cloud service. Drives fail and phones get lost; a backup is the only thing that saves years of photos.'] },
+  { id: 'gear', name: 'Gear habits', sum: 'The best camera is the one you have with you.', body: ['Carry spare batteries and memory cards, and keep your lens clean. If you upgrade, a good lens usually matters more than a new camera body.', 'Learn your current camera deeply before buying another.'] },
+];
+
 const SECTIONS = [
   { id: 'comp', title: 'Composition', blurb: 'Where things go in the frame.', items: COMPOSITION, grid: true },
   { id: 'sizes', title: 'Shot sizes', blurb: 'How much of the subject you show.', items: SIZES },
   { id: 'angles', title: 'Camera angles', blurb: 'Where you hold the camera.', items: ANGLES },
   { id: 'light', title: 'Light', blurb: 'Where the light comes from.', items: LIGHT },
+  { id: 'tips', title: 'Tips and habits', blurb: 'What experienced photographers do differently.', items: TIPS },
   { id: 'dslr', title: 'Digital cameras', blurb: 'Settings for mirrorless and DSLR cameras.', items: DSLR },
   { id: 'iphone', title: 'iPhone camera', blurb: 'Settings and habits that help.', items: IPHONE },
 ];
