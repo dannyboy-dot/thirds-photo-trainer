@@ -238,11 +238,208 @@ const IPHONE = [
   { id: 'clean', name: 'Wipe the lens', sum: 'Fingerprints cause haze and glowing streaks around lights.', body: ['Before shooting, wipe the lenses with a soft cloth or a clean t-shirt. It is the cheapest image-quality upgrade there is.'] },
 ];
 
+const SNOW = [{ t: 'sky', pal: 'day', top: '#6f98c4', low: '#e3ecf3' }, { t: 'mountains', y: 200, pts: [[20, 100], [90, 58], [160, 96], [230, 66], [300, 104]], c: '#eef2f6' }, { t: 'ground', y: 132, c: '#f6f8fa' },
+  { t: 'tree', x: 78, y: 152, h: 46, k: 'pine', c: '#25313a' }, { t: 'tree', x: 100, y: 158, h: 30, k: 'pine', c: '#25313a' }, { t: 'person', x: 212, y: 164, h: 30, f: -1, c: '#25313a' }];
+const ROOM = [{ t: 'wall', c2: '#cfc8bb', floor: '#8b8378' }, { t: 'figure' }];
+
+const DSLR = [
+  {
+    id: 'triangle3', name: 'The exposure triangle', widget: 'expo',
+    sum: 'Three settings decide how bright a photo is: aperture, shutter speed and ISO. Each one also changes how the photo looks.',
+    body: [
+      'Aperture is how wide the lens opens. Shutter speed is how long the sensor collects light. ISO is how much the camera amplifies the signal. Change any one of them and the brightness changes.',
+      'Light is counted in stops. One stop is double or half the light. Open the aperture one stop and use a shutter speed one stop faster, and the brightness stays the same, but the picture looks different.',
+      'The side effects are where the creative choices are: aperture controls depth of field, shutter speed controls motion blur, and ISO controls noise.',
+    ],
+    try: 'Use the simulator below. Get the meter to zero in three different ways and compare how the scene looks each time.',
+    scene: { els: [{ t: 'tri3' }] },
+  },
+  {
+    id: 'aperture', name: 'Aperture',
+    sum: 'The opening inside the lens, written as f/1.8, f/4, f/11. Smaller numbers mean a wider opening and more light.',
+    body: [
+      'The scale feels backwards at first: f/1.8 is a big hole and f/16 is a tiny one. Each full stop (f/1.4, 2, 2.8, 4, 5.6, 8, 11, 16, 22) halves the light. f/1.8 lets in roughly 80 times more light than f/16.',
+      'Aperture also sets depth of field: how much of the scene is sharp from front to back. Wide apertures (f/1.4 to f/2.8) melt the background for portraits. Narrow apertures (f/8 to f/11) keep landscapes sharp throughout.',
+      'Most lenses are sharpest about two stops down from their widest setting. Beyond f/16, diffraction starts to soften the whole picture.',
+    ],
+    try: 'In aperture priority, photograph a friend in front of a busy background at your widest aperture, then at f/11.',
+    scene: { els: [{ t: 'apertures' }] },
+    pair: { a: { expo: { N: 1.8, t: 1 / 2000 } }, al: 'f/1.8: the background melts away', b: { expo: { N: 16, t: 1 / 30 } }, bl: 'f/16: everything is sharp', note: 'Same scene, same brightness. Only the aperture changed, with the shutter speed adjusted to match.' },
+  },
+  {
+    id: 'shutter', name: 'Shutter speed',
+    sum: 'How long the sensor collects light. 1/1000 s freezes a bird’s wings; 1/15 s turns a cyclist into a streak.',
+    body: [
+      'Fast speeds freeze motion and slow speeds record it as blur. Both are useful: silky waterfalls and light trails need slow speeds and a tripod, while sport and kids need fast ones.',
+      'To avoid blur from your own hands, use at least 1 over the focal length: 1/50 s with a 50 mm lens, 1/200 s with a 200 mm lens. On a crop sensor, multiply by the crop factor. Image stabilization buys you a few more stops.',
+      'Rough guide for moving subjects: people walking 1/250 s, running or cycling 1/500 to 1/1000 s, birds in flight 1/2000 s or faster.',
+    ],
+    try: 'Photograph traffic at 1/1000 s, then at 1/15 s. Then try panning: follow a car with the camera at 1/30 s and press the shutter mid-swing.',
+    scene: { expo: { N: 8, t: 1 / 15 } },
+    pair: { a: { expo: { N: 8, t: 1 / 1000 } }, al: '1/1000 s: motion frozen', b: { expo: { N: 8, t: 1 / 15 } }, bl: '1/15 s: motion blur' },
+  },
+  {
+    id: 'iso', name: 'ISO',
+    sum: 'How much the camera brightens the signal from the sensor. Higher ISO means a brighter photo and more noise.',
+    body: [
+      'Start at your camera’s base ISO, usually 100, and raise it only when you can’t open the aperture or slow the shutter any further. Each doubling (100, 200, 400, 800) is one stop brighter.',
+      'Modern cameras look clean up to ISO 3200 or 6400. A sharp, slightly grainy photo beats a clean, blurry one every time, so raise it without fear indoors and at night.',
+    ],
+    try: 'Find your camera’s limit: shoot the same dim scene at ISO 800, 3200, 6400 and 12800, then zoom in on the shadows.',
+    scene: { expo: { iso: 12800 } },
+    pair: { a: { expo: { iso: 100 } }, al: 'ISO 100: clean', b: { expo: { iso: 12800 } }, bl: 'ISO 12800: grainy' },
+  },
+  {
+    id: 'modes', name: 'Shooting modes: P, A, S, M',
+    sum: 'The mode dial decides which settings you choose and which ones the camera chooses.',
+    body: [
+      'P (program): the camera picks both aperture and shutter speed. A (Av on Canon), aperture priority: you pick the aperture and the camera picks the shutter speed. S (Tv on Canon), shutter priority: you pick the shutter speed and the camera picks the aperture. M, manual: you pick both.',
+      'Aperture priority is the best everyday mode. You control the look through depth of field, and the camera keeps up when the light changes. Switch to shutter priority for action, and to manual when the light is steady or tricky, like night skies or studio flash.',
+    ],
+    try: 'Spend a whole day in aperture priority. Before each shot, check the shutter speed it chose. If it falls below 1 over your focal length, raise the ISO.',
+    scene: { els: [{ t: 'dial' }] },
+  },
+  {
+    id: 'manualsteps', name: 'Your first manual exposure',
+    sum: 'An order of decisions that works in almost any situation.',
+    steps: [
+      'Set the mode dial to M. Set ISO to 100, or to Auto ISO if the light keeps changing.',
+      'Choose the aperture for the look you want: wide for a soft background, around f/8 for sharpness throughout.',
+      'Choose the shutter speed the subject needs: fast for motion, and at least 1 over the focal length when handheld.',
+      'Watch the exposure meter in the viewfinder. Raise or lower the ISO until it sits at zero.',
+      'Take a shot, check the histogram, and adjust.',
+    ],
+    body: [],
+  },
+  {
+    id: 'autoiso', name: 'Manual with Auto ISO',
+    sum: 'Choose the aperture and shutter speed yourself, and let the camera set the ISO.',
+    body: [
+      'This is a favorite setup for events and wildlife. You lock in the look (aperture) and the motion (shutter speed), and ISO floats to keep the exposure right as the light changes.',
+      'Set a maximum ISO in the menu so it never climbs higher than you’re comfortable with. Most cameras still let you use exposure compensation in this mode.',
+    ],
+  },
+  {
+    id: 'metering', name: 'Metering and exposure compensation',
+    sum: 'Your camera tries to make every scene average brightness, so snow comes out grey and black cats come out grey.',
+    body: [
+      'The meter assumes the scene is a middle grey. For bright scenes (snow, beaches, white walls) dial in +1 to +2 stops of exposure compensation. For dark scenes (a spotlit stage, a black dog) dial in −1 or more.',
+      'Metering modes change what the meter reads. Matrix or evaluative reads the whole frame and is a good default. Center-weighted favors the middle. Spot reads a tiny area, which helps with a backlit face.',
+    ],
+    try: 'Fill the frame with something white and photograph it at 0 and at +1.7. Which one looks like the real thing?',
+    scene: { els: SNOW, opts: DAY },
+    pair: { a: { els: SNOW, opts: { pal: 'day', bright: .6 } }, al: 'As metered: grey snow', b: { els: SNOW, opts: DAY }, bl: '+1.7 compensation: white snow' },
+  },
+  {
+    id: 'histogram', name: 'Reading the histogram',
+    sum: 'A graph of every tone in the photo, from black on the left to white on the right.',
+    body: [
+      'The back screen can fool you, especially in bright sun. The histogram can’t. A pile pressed against the right edge means highlights have turned pure white and the detail is gone. A pile against the left edge means shadows have gone solid black.',
+      'There’s no perfect shape. A snow scene should sit to the right and a night scene to the left. Just avoid clipping the parts that matter. Turn on the highlight warning ("blinkies") so blown areas flash on playback.',
+    ],
+    try: 'Show the histogram in your viewfinder or live view, and watch it slide as you change exposure compensation.',
+    scene: { els: [{ t: 'histo', k: 'good' }] },
+    pair: { a: { els: [{ t: 'histo', k: 'dark' }] }, al: 'Underexposed: piled up on the left', b: { els: [{ t: 'histo', k: 'bright' }] }, bl: 'Clipped: highlights pressed against the right' },
+  },
+  {
+    id: 'dof', name: 'Depth of field',
+    sum: 'How much of the scene, from front to back, looks sharp.',
+    body: [
+      'Four things make depth of field shallower: a wider aperture, getting closer to the subject, a longer focal length, and more distance between the subject and the background.',
+      'For a blurry background, don’t only open the aperture; move your subject away from the wall behind them. For front-to-back sharpness in landscapes, use f/8 to f/11 and focus about a third of the way into the scene.',
+    ],
+    try: 'Shoot a portrait at f/2 with the person against a wall, then with them five steps in front of it.',
+    scene: { expo: { N: 1.8, t: 1 / 2000 } },
+  },
+  {
+    id: 'focal', name: 'Focal length',
+    sum: 'How much of the scene the lens takes in. Small numbers are wide; big numbers are zoomed in.',
+    body: [
+      'On a full-frame camera: 14–24 mm is ultra-wide (big landscapes, interiors), 35 mm is a natural documentary view, 50 mm is close to what your eye sees, 85–135 mm is the classic portrait range, and 200 mm and up is for sport and wildlife.',
+      'Focal length doesn’t change perspective by itself; your distance does. A wide lens makes you move close, which exaggerates near things. A telephoto lens makes you stand back, which flattens the scene and makes the background look bigger and closer.',
+    ],
+    try: 'Take a headshot at 24 mm from close up and at 85 mm from farther back, framed the same. Compare the nose and the background.',
+    scene: { els: [{ t: 'fov' }] },
+  },
+  {
+    id: 'crop', name: 'Sensor size and crop factor',
+    sum: 'Smaller sensors see a narrower slice of what the lens projects.',
+    body: [
+      'Full-frame sensors are 36 × 24 mm. APS-C sensors are smaller, so any lens frames like a longer one: multiply by 1.5 (1.6 on Canon). A 50 mm lens on APS-C frames like a 75 mm lens on full frame. Micro Four Thirds uses 2×.',
+      'The factor applies to depth of field too: f/2 on APS-C gives about the background blur of f/3 on full frame at the same framing.',
+    ],
+    try: 'Look up your camera’s crop factor and work out the full-frame equivalent of the lens you use most.',
+    scene: { els: [SKY, { t: 'mountains', y: 200, pts: [[0, 118], [70, 74], [140, 110], [210, 66], [300, 116]], c: '#5d5675' }, { t: 'ground', y: 148 }, { t: 'tree', x: 150, y: 149, h: 40, k: 'pine' }, { t: 'sensor' }] },
+  },
+  {
+    id: 'focus', name: 'Autofocus modes',
+    sum: 'Single AF locks focus once. Continuous AF keeps tracking a moving subject.',
+    body: [
+      'AF-S (One Shot on Canon) focuses and locks when you half-press. Use it for still subjects: landscapes, posed portraits, products. AF-C (AI Servo on Canon) keeps refocusing while you hold the button. Use it for anything that moves.',
+      'The AF area sets where the camera focuses. A single point gives you precise control. Zone or wide area copes with erratic subjects. Subject or eye detection, on most recent mirrorless cameras, finds faces, eyes, animals and vehicles for you.',
+      'In portraits, focus on the nearest eye. At wide apertures a miss of a few centimeters is obvious.',
+    ],
+    try: 'Set continuous AF with eye detection and photograph a friend walking toward you.',
+  },
+  {
+    id: 'bbf', name: 'Back-button focus',
+    sum: 'Move autofocus off the shutter button onto a button on the back of the camera.',
+    body: [
+      'With focus on its own button (usually AF-ON), the shutter button only takes pictures. Hold the back button to track a moving subject; let go to lock focus and recompose for as many shots as you like.',
+      'It takes a day to get used to. You set it up in the custom controls menu.',
+    ],
+  },
+  {
+    id: 'wb', name: 'White balance',
+    sum: 'Tells the camera what color the light is, so whites come out white.',
+    body: [
+      'Light has a color temperature, measured in kelvin. Candles and household bulbs are warm (about 1900–3200 K), daylight is neutral (about 5500 K), and overcast skies and shade are cool (6500 K and up).',
+      'Auto white balance is right most of the time, but it tends to cancel out warm light you actually want, like a sunset. Set Daylight to keep sunsets golden, or dial in a kelvin value that matches the light. If you shoot RAW, you can change it later.',
+    ],
+    try: 'Shoot a sunset on Auto white balance and again on Daylight. Compare the colors.',
+    scene: { els: [{ t: 'kelvin' }] },
+    pair: { a: { els: ROOM, opts: { vb: [40, 8, 120, 120], tint: [1.2, .98, .68] } }, al: 'Daylight setting under a household bulb', b: { els: ROOM, opts: { vb: [40, 8, 120, 120] } }, bl: 'Set to about 3200 K' },
+  },
+  {
+    id: 'raw', name: 'RAW or JPEG',
+    sum: 'JPEGs are finished photos. RAW files are the sensor data, ready for editing.',
+    body: [
+      'A JPEG has the camera’s processing baked in and is ready to share. A RAW file keeps far more tonal information, so you can recover highlights, lift shadows and fix white balance without damaging the image.',
+      'Shoot RAW, or RAW plus JPEG, when you plan to edit or the light is difficult. The files are several times larger, so carry spare memory cards.',
+    ],
+  },
+  {
+    id: 'stab', name: 'Stabilization and tripods',
+    sum: 'Stabilization cancels out your hand shake. It doesn’t freeze a moving subject.',
+    body: [
+      'In-body (IBIS) and lens stabilization let you handhold several stops slower than the 1 over focal length rule. They do nothing for a subject that moves, so people still need fast shutter speeds.',
+      'On a tripod, use the 2-second self-timer or a remote so pressing the button doesn’t shake the camera. Some older lenses should have stabilization switched off on a tripod; check your manual.',
+    ],
+  },
+  {
+    id: 'drive', name: 'Drive modes',
+    sum: 'Single, continuous and self-timer decide how many frames one press takes.',
+    body: [
+      'Use continuous (burst) for action, kids, pets and anything where the moment lasts a fraction of a second. Use single for everything else so you aren’t sorting through hundreds of near-duplicates.',
+      'The 2-second self-timer is the cheapest tripod accessory there is.',
+    ],
+  },
+  {
+    id: 'sunny16', name: 'The sunny 16 rule',
+    sum: 'In bright sun, set f/16 and a shutter speed of 1 over your ISO.',
+    body: [
+      'At ISO 100 in direct sun, f/16 at 1/100 s (or the nearest setting, 1/125 s) gives a correct exposure. Any equivalent works too: f/8 at 1/500 s, or f/5.6 at 1/1000 s.',
+      'For each step dimmer, open up one stop: f/11 for light overcast, f/8 for overcast, f/5.6 for heavy overcast, f/4 for open shade or sunset. It teaches you to read light, and it’s a backup when your meter is fooled.',
+    ],
+  },
+];
+
 const SECTIONS = [
   { id: 'comp', title: 'Composition', blurb: 'Where things go in the frame.', items: COMPOSITION, grid: true },
   { id: 'sizes', title: 'Shot sizes', blurb: 'How much of the subject you show.', items: SIZES },
   { id: 'angles', title: 'Camera angles', blurb: 'Where you hold the camera.', items: ANGLES },
   { id: 'light', title: 'Light', blurb: 'Where the light comes from.', items: LIGHT },
+  { id: 'dslr', title: 'Digital cameras', blurb: 'Settings for mirrorless and DSLR cameras.', items: DSLR },
   { id: 'iphone', title: 'iPhone camera', blurb: 'Settings and habits that help.', items: IPHONE },
 ];
 

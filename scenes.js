@@ -30,6 +30,11 @@ function scene(els, opts = {}) {
   const vb = opts.vb || [0, 0, w, h];
   const c = { id: 'sc' + (++UID), w, h, pal: PAL[opts.pal || 'dusk'], defs: [], n: 0 };
   let body = drawEls(els, c);
+  if (opts.tint || opts.bright) {
+    const fid = c.id + 'fx', [r, g, b] = opts.tint || [1, 1, 1], k = opts.bright || 1;
+    c.defs.push(`<filter id="${fid}" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="${r * k} 0 0 0 0 0 ${g * k} 0 0 0 0 0 ${b * k} 0 0 0 0 0 1 0"/></filter>`);
+    body = `<g filter="url(#${fid})">${body}</g>`;
+  }
   if (opts.rot) {
     body = `<g transform="rotate(${r1(opts.rot)} 150 100) translate(150 100) scale(1.38) translate(-150 -100)">${body}</g>`;
   }
@@ -408,4 +413,139 @@ function overlay(spec, w, h, x0 = 0, y0 = 0) {
   return (d ? `<path d="${d}" class="ovl-shadow"/><path d="${d}" class="ovl"/>` : '') +
     dots.map(([x, y]) => `<circle cx="${r1(x0 + x)}" cy="${r1(y0 + y)}" r="${r1(dr)}" fill="${ACC}" stroke="#000" stroke-opacity=".35" stroke-width="1" vector-effect="non-scaling-stroke"/>`).join('') +
     extra.join('');
+}
+
+/* ---------- digital camera diagrams ---------- */
+const TXT = (x, y, str, o = {}) => `<text x="${r1(x)}" y="${r1(y)}" fill="${o.c || '#eeece6'}" font-size="${o.s || 11}" font-weight="${o.w || 500}" text-anchor="${o.a || 'middle'}" font-family="-apple-system, system-ui, sans-serif">${str}</text>`;
+const PANEL = '<rect x="-400" y="-400" width="1100" height="1100" fill="#2a2e37"/>';
+
+DRAW.apertures = () => {
+  let s = PANEL;
+  [1.8, 5.6, 16].forEach((f, i) => {
+    const cx = 60 + i * 90, cy = 82, R = 36, ro = R * .9 * (1.8 / f);
+    s += `<circle cx="${cx}" cy="${cy}" r="${R + 7}" fill="#15171c"/><circle cx="${cx}" cy="${cy}" r="${R}" fill="#0c0d10" stroke="#3d424c"/>`;
+    const pts = [];
+    for (let k = 0; k < 7; k++) { const a = k * 2 * Math.PI / 7 - Math.PI / 2; pts.push([cx + Math.cos(a) * ro, cy + Math.sin(a) * ro]); }
+    s += `<path d="M${pts.map((p) => p.map(r1).join(',')).join(' L')} Z" fill="#efe7d2"/>`;
+    pts.forEach((p, k) => {
+      const a = k * 2 * Math.PI / 7 - Math.PI / 2 + 1.1;
+      s += `<line x1="${r1(p[0])}" y1="${r1(p[1])}" x2="${r1(cx + Math.cos(a) * R)}" y2="${r1(cy + Math.sin(a) * R)}" stroke="#2d313a" stroke-width="1"/>`;
+    });
+    s += TXT(cx, 144, `f/${f}`, { s: 15, w: 700 });
+  });
+  s += `<line x1="30" y1="166" x2="270" y2="166" stroke="${ACC}" stroke-width="1.2"/><path d="M30,166 l7,-4 v8 Z M270,166 l-7,-4 v8 Z" fill="${ACC}"/>`;
+  s += TXT(30, 183, 'More light,', { a: 'start', s: 10, c: '#a6a9b0' }) + TXT(30, 195, 'softer background', { a: 'start', s: 10, c: '#a6a9b0' }) +
+    TXT(270, 183, 'Less light,', { a: 'end', s: 10, c: '#a6a9b0' }) + TXT(270, 195, 'more in focus', { a: 'end', s: 10, c: '#a6a9b0' });
+  return s;
+};
+DRAW.tri3 = () => {
+  const P = [[150, 40], [58, 158], [242, 158]];
+  let s = PANEL + `<path d="M${P.map((p) => p.join(',')).join(' L')} Z" fill="${ACC}" fill-opacity=".06" stroke="${ACC}" stroke-width="1.4"/>`;
+  const lab = [['Aperture', 'depth of field', 0, -36], ['Shutter', 'motion blur', -6, 40], ['ISO', 'noise', 6, 40]];
+  P.forEach(([x, y], i) => {
+    s += `<circle cx="${x}" cy="${y}" r="24" fill="#3a404b" stroke="${ACC}" stroke-width="1.4"/>` + TXT(x, y + 4, lab[i][0], { s: 10.5, w: 700 });
+    s += TXT(x + lab[i][2], y + lab[i][3] + (i === 0 ? 8 : 0), lab[i][1], { s: 10.5, c: '#a6a9b0' });
+  });
+  s += TXT(150, 124, 'Exposure', { s: 14, w: 700, c: ACC });
+  return s;
+};
+DRAW.dial = () => {
+  let s = PANEL + `<circle cx="150" cy="104" r="80" fill="#1b1e25" stroke="#474e5b" stroke-width="2"/>`;
+  for (let k = 0; k < 72; k++) { const a = k * 5 * Math.PI / 180; s += `<line x1="${r1(150 + Math.cos(a) * 76)}" y1="${r1(104 + Math.sin(a) * 76)}" x2="${r1(150 + Math.cos(a) * 80)}" y2="${r1(104 + Math.sin(a) * 80)}" stroke="#474e5b"/>`; }
+  const modes = [['AUTO', -162], ['P', -126], ['A', -90], ['S', -54], ['M', -18], ['C', 18]];
+  for (const [m, deg] of modes) {
+    const a = deg * Math.PI / 180, x = 150 + Math.cos(a) * 56, y = 104 + Math.sin(a) * 56 + 5;
+    s += TXT(x, y, m, { s: m === 'AUTO' ? 10 : 17, w: 700, c: m === 'A' ? ACC : '#eeece6' });
+  }
+  s += `<path d="M150,16 l-7,-10 h14 Z" fill="${ACC}"/><circle cx="150" cy="104" r="22" fill="#2a2e37"/>`;
+  return s;
+};
+DRAW.histo = (e) => {
+  const X0 = 22, Y0 = 26, W = 256, H = 126;
+  let s = PANEL + `<rect x="${X0}" y="${Y0}" width="${W}" height="${H}" fill="#1b1e25" stroke="#474e5b"/>`;
+  for (let k = 1; k < 4; k++) s += `<line x1="${X0 + W * k / 4}" y1="${Y0}" x2="${X0 + W * k / 4}" y2="${Y0 + H}" stroke="#fff" stroke-opacity=".06"/>`;
+  const g = (x, m, w) => Math.exp(-(((x - m) / w) ** 2));
+  const f = {
+    good: (x) => .85 * g(x, .48, .2) + .35 * g(x, .2, .07) + .25 * g(x, .78, .06),
+    dark: (x) => .95 * g(x, .08, .09) + .3 * g(x, .3, .1) + (x < .02 ? .9 : 0),
+    bright: (x) => .7 * g(x, .82, .1) + .3 * g(x, .55, .12) + (x > .98 ? 1 : 0),
+  }[e.k];
+  let d = `M${X0},${Y0 + H}`;
+  for (let i = 0; i <= 100; i++) { const x = i / 100; d += ` L${r1(X0 + x * W)},${r1(Y0 + H - Math.min(1, f(x)) * (H - 6))}`; }
+  s += `<path d="${d} L${X0 + W},${Y0 + H} Z" fill="#dcd8cc" opacity=".85"/>`;
+  if (e.k === 'bright') s += `<rect x="${X0 + W - 5}" y="${Y0}" width="5" height="${H}" fill="#ff8f7f"/>`;
+  if (e.k === 'dark') s += `<rect x="${X0}" y="${Y0}" width="5" height="${H}" fill="#ff8f7f"/>`;
+  s += TXT(X0, Y0 + H + 18, 'Shadows', { a: 'start', s: 10.5, c: '#a6a9b0' }) + TXT(X0 + W / 2, Y0 + H + 18, 'Midtones', { s: 10.5, c: '#a6a9b0' }) + TXT(X0 + W, Y0 + H + 18, 'Highlights', { a: 'end', s: 10.5, c: '#a6a9b0' });
+  return s;
+};
+DRAW.fov = () => {
+  let s = PANEL;
+  const cx = 150, cy = 182;
+  const L = [[16, 96.7, 62], [35, 54.4, 96], [85, 23.9, 130], [200, 10.3, 164]];
+  L.forEach(([mm, deg, r], i) => {
+    const h = deg / 2 * Math.PI / 180;
+    const x1 = cx - Math.sin(h) * r, y1 = cy - Math.cos(h) * r, x2 = cx + Math.sin(h) * r;
+    s += `<path d="M${cx},${cy} L${r1(x1)},${r1(y1)} A${r},${r} 0 0 1 ${r1(x2)},${r1(y1)} Z" fill="${ACC}" fill-opacity="${.05 + i * .03}" stroke="${ACC}" stroke-opacity=".7"/>`;
+    s += TXT(x2 + 5, y1 + 4, `${mm} mm`, { a: 'start', s: 10.5, w: 600 });
+  });
+  return s + camIcon(cx, cy + 4, -90);
+};
+DRAW.sensor = () => {
+  const box = (w, h, col, label) => {
+    const x = 150 - w / 2, y = 100 - h / 2;
+    return `<rect x="${r1(x)}" y="${r1(y)}" width="${r1(w)}" height="${r1(h)}" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="3"/><rect x="${r1(x)}" y="${r1(y)}" width="${r1(w)}" height="${r1(h)}" fill="none" stroke="${col}" stroke-width="1.5"/>` +
+      `<rect x="${r1(x + 1)}" y="${r1(y + 1)}" width="${label.length * 5.6 + 8}" height="15" fill="#000" opacity=".45"/>` + TXT(x + 5, y + 12, label, { a: 'start', s: 9.5, w: 600, c: col });
+  };
+  return box(276, 184, '#eeece6', 'Full frame') + box(184, 123, ACC, 'APS-C, 1.5×') + box(138, 104, '#9fd3ff', 'Micro Four Thirds, 2×');
+};
+DRAW.kelvin = () => {
+  const x0 = 20, w = 260, K0 = 1800, K1 = 10000, xk = (k) => x0 + (k - K0) / (K1 - K0) * w;
+  const id = 'kv' + (++UID);
+  let s = PANEL + `<defs><linearGradient id="${id}"><stop offset="0" stop-color="#ff7d1f"/><stop offset=".17" stop-color="#ffb066"/><stop offset=".45" stop-color="#fff3e2"/><stop offset=".7" stop-color="#d6e4ff"/><stop offset="1" stop-color="#9dbdff"/></linearGradient></defs>`;
+  s += `<rect x="${x0}" y="84" width="${w}" height="28" rx="4" fill="url(#${id})"/>`;
+  const marks = [[1900, 'Candle', 1], [3200, 'Household bulb', 0], [5500, 'Daylight', 1], [6500, 'Overcast', 0], [8000, 'Open shade', 1]];
+  for (const [k, lab, up] of marks) {
+    const x = xk(k);
+    s += `<line x1="${r1(x)}" y1="${up ? 70 : 112}" x2="${r1(x)}" y2="${up ? 84 : 126}" stroke="#eeece6" stroke-width="1"/>`;
+    s += TXT(x, up ? 52 : 140, lab, { s: 10, w: 600 }) + TXT(x, up ? 64 : 152, `${k} K`, { s: 9.5, c: '#a6a9b0' });
+  }
+  s += TXT(x0, 182, 'Warmer light', { a: 'start', s: 10, c: '#ffb066' }) + TXT(x0 + w, 182, 'Cooler light', { a: 'end', s: 10, c: '#9dbdff' });
+  return s;
+};
+DRAW.cyclist = (e) => {
+  const s = e.s, col = e.c || '#20252b';
+  return `<g transform="translate(${r1(e.x)},${r1(e.y)}) scale(${s})" stroke="${col}" stroke-width=".045" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <circle cx="-.4" cy="-.23" r=".23"/><circle cx=".4" cy="-.23" r=".23"/>
+    <path d="M-.4,-.23 L-.02,-.25 L.3,-.58 L-.12,-.58 Z M-.12,-.58 L-.02,-.25 M-.4,-.23 L-.16,-.62 M.3,-.58 L.4,-.23 M-.2,-.64 h.12 M.27,-.66 l.08,-.04"/>
+    <path d="M-.14,-.66 L.12,-.94 L.3,-.64 M-.14,-.66 L.1,-.45 L-.02,-.25" stroke-width=".07"/>
+    <circle cx=".2" cy="-1.04" r=".09" fill="${col}" stroke="none"/></g>`;
+};
+
+/* exposure simulator picture: aperture blurs the background, shutter blurs the cyclist, ISO adds grain */
+function expoParams(st, err) {
+  const bg = Math.max(0, 9 / st.N - .4);
+  const mx = Math.min(13, st.t * 650);
+  return { bg, mx: mx + bg * .45, my: bg * .45, noise: Math.max(0, Math.log2(st.iso / 100)) / 7 * .7, slope: Math.min(4, Math.max(.08, Math.pow(2, err * .55))) };
+}
+function expoSVG(st, err = 0) {
+  const id = 'ex' + (++UID), p = expoParams(st, err);
+  const c = { id, w: 300, h: 200, pal: PAL.day, defs: [], n: 0 };
+  const trees = [[18, 40], [52, 30], [84, 44], [130, 34], [168, 46], [205, 32], [250, 42], [286, 36]].map(([x, h], i) => ({ t: i % 3 === 1 ? 'tree' : 'tree', k: i % 3 === 1 ? 'pine' : undefined, x, y: 132, h, c: i % 2 ? '#3d5845' : '#456450' }));
+  const bg = drawEls([{ t: 'sky', pal: 'day' }, { t: 'hills', y: 116, amp: 5, c: '#8aa0b2' }, ...trees, { t: 'ground', y: 130, c: '#5a7a58' }, { t: 'poly', pts: [[-10, 150], [310, 145], [310, 170], [-10, 176]], c: '#c4b79b' }], c);
+  const cyc = DRAW.cyclist({ x: 112, y: 168, s: 40 });
+  const fig = DRAW.figure({ x: 232, y: 196, s: .47, shirt: '#b5564a' });
+  const defs = `<filter id="${id}-b" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="${p.bg.toFixed(2)}"/></filter>` +
+    `<filter id="${id}-m" x="-70%" y="-20%" width="240%" height="140%"><feGaussianBlur stdDeviation="${p.mx.toFixed(2)} ${p.my.toFixed(2)}"/></filter>` +
+    `<filter id="${id}-x" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="linear" slope="${p.slope.toFixed(3)}"/><feFuncG type="linear" slope="${p.slope.toFixed(3)}"/><feFuncB type="linear" slope="${p.slope.toFixed(3)}"/></feComponentTransfer></filter>` +
+    `<filter id="${id}-n" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="7"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="linear" slope="0" intercept="1"/></feComponentTransfer></filter>`;
+  return `<svg class="scene expo-svg" data-ex="${id}" viewBox="0 0 300 200" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Exposure preview"><defs>${c.defs.join('')}${defs}</defs>` +
+    `<g filter="url(#${id}-x)"><g filter="url(#${id}-b)">${bg}</g><g filter="url(#${id}-m)">${cyc}</g>${fig}</g>` +
+    `<rect class="ex-noise" x="0" y="0" width="300" height="200" filter="url(#${id}-n)" opacity="${p.noise.toFixed(3)}" style="mix-blend-mode:overlay"/></svg>`;
+}
+function expoApply(svg, st, err) {
+  const id = svg.dataset.ex, p = expoParams(st, err);
+  svg.querySelector(`#${id}-b feGaussianBlur`).setAttribute('stdDeviation', p.bg.toFixed(2));
+  svg.querySelector(`#${id}-m feGaussianBlur`).setAttribute('stdDeviation', `${p.mx.toFixed(2)} ${p.my.toFixed(2)}`);
+  svg.querySelectorAll(`#${id}-x feComponentTransfer > *`).forEach((n) => n.setAttribute('slope', p.slope.toFixed(3)));
+  svg.querySelector('.ex-noise').setAttribute('opacity', p.noise.toFixed(3));
 }

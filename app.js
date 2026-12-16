@@ -36,10 +36,13 @@ const byId = (id) => ALL_ITEMS.find((i) => i.id === id);
 const allIdeas = () => Object.entries(IDEAS).flatMap(([k, v]) => v.map((t) => ({ t, place: k })));
 const vbOf = (spec) => (spec && spec.opts && spec.opts.vb) || [0, 0, 300, 200];
 
-function itemScene(it, { ov = false, bad = false } = {}) {
-  const spec = bad ? it.bad : it.scene;
+function specScene(spec, ov = false, label = 'Illustration') {
   if (!spec) return '';
-  return scene(spec.els, Object.assign({}, spec.opts, { ov: ov ? spec.ov : null, label: it.name }));
+  if (spec.expo) return expoSVG(Object.assign({ N: 5.6, t: 1 / 250, iso: 100 }, spec.expo), 0);
+  return scene(spec.els, Object.assign({}, spec.opts, { ov: ov ? spec.ov : null, label }));
+}
+function itemScene(it, { ov = false, bad = false } = {}) {
+  return specScene(bad ? it.bad : it.scene, ov, it.name);
 }
 function sceneBox(spec, inner, cls = '') {
   const vb = vbOf(spec);
@@ -173,14 +176,16 @@ function renderLearn() {
   let h = `<header class="top"><div><h1>Learn</h1><p class="sub">${readN} of ${ALL_ITEMS.length} lessons read</p></div></header>`;
   for (const s of SECTIONS) {
     h += `<section class="block"><h2 class="h2">${s.title}</h2><p class="blurb">${s.blurb}</p>`;
-    if (s.items[0].scene) {
-      h += `<div class="cards">${s.items.map((it) => `
+    const pics = s.items.filter((it) => it.scene), plain = s.items.filter((it) => !it.scene);
+    if (pics.length) {
+      h += `<div class="cards">${pics.map((it) => `
         <button class="card ${S.read[it.id] ? 'read' : ''}" data-open="${it.id}">
           <div class="thumb">${itemScene(it)}</div>
           <span>${it.name}</span>
         </button>`).join('')}</div>`;
-    } else {
-      h += `<div class="rows">${s.items.map((it) => `
+    }
+    if (plain.length) {
+      h += `<div class="rows ${pics.length ? 'after-cards' : ''}">${plain.map((it) => `
         <button class="rowitem ${S.read[it.id] ? 'read' : ''}" data-open="${it.id}"><b>${it.name}</b><span>${it.sum}</span></button>`).join('')}</div>`;
     }
     h += '</section>';
@@ -207,6 +212,21 @@ function openItem(id, replace = false) {
         <figure>${sceneBox(it.scene, itemScene(it))}<figcaption class="strong">Stronger</figcaption></figure>
       </div>
       <p>${it.bad.why}</p>
+    </section>` : it.pair ? `
+    <section class="compare">
+      <h3>Compare</h3>
+      <div class="pair">
+        <figure>${sceneBox(it.pair.a, specScene(it.pair.a))}<figcaption>${it.pair.al}</figcaption></figure>
+        <figure>${sceneBox(it.pair.b, specScene(it.pair.b))}<figcaption>${it.pair.bl}</figcaption></figure>
+      </div>
+      ${it.pair.note ? `<p>${it.pair.note}</p>` : ''}
+    </section>` : '';
+  const steps = it.steps ? `<ol class="steps">${it.steps.map((t) => `<li>${t}</li>`).join('')}</ol>` : '';
+  const widget = it.widget === 'expo' ? `
+    <section class="widget">
+      <h3>Exposure simulator</h3>
+      <p class="muted">Pick the light, then move the sliders until the meter reads zero. Watch the background, the cyclist and the grain.</p>
+      <div class="expo-host"></div>
     </section>` : '';
   const html = `
     <div class="pagebar"><button class="back" data-act="back">‹ ${sec.title}</button></div>
@@ -215,7 +235,9 @@ function openItem(id, replace = false) {
       <h1>${it.name}</h1>
       <p class="sum">${it.sum}</p>
       ${it.body.map((p) => `<p>${p}</p>`).join('')}
+      ${steps}
       ${it.try ? `<aside class="try"><h3>Try this</h3><p>${it.try}</p></aside>` : ''}
+      ${widget}
       ${compare}
       ${it.sec === 'comp' ? `<button class="btn primary wide" data-act="practice" data-id="${it.id}">Practice in camera</button>` : ''}
       <nav class="pn">
@@ -225,6 +247,70 @@ function openItem(id, replace = false) {
     </div>`;
   const pg = pushPage(html, { replace });
   pg.scrollTop = 0;
+  const host = $('.expo-host', pg);
+  if (host) mountExpo(host, { L: 12, start: { N: 5.6, t: 1 / 60, iso: 100 }, lights: true });
+}
+
+/* ================= Exposure simulator ================= */
+const AP = [1.8, 2, 2.8, 4, 5.6, 8, 11, 16, 22];
+const SH = [1 / 4000, 1 / 2000, 1 / 1000, 1 / 500, 1 / 250, 1 / 125, 1 / 60, 1 / 30, 1 / 15, 1 / 8, 1 / 4, 1 / 2, 1];
+const IS = [100, 200, 400, 800, 1600, 3200, 6400, 12800];
+const LIGHTS = [['Bright sun', 15], ['Cloudy', 12], ['Shade', 11], ['Indoors', 7], ['Night street', 4]];
+const fmtT = (t) => (t >= 1 ? `${t} s` : `1/${Math.round(1 / t)} s`);
+const nearestIdx = (arr, v) => arr.reduce((bi, x, i) => (Math.abs(Math.log(x / v)) < Math.abs(Math.log(arr[bi] / v)) ? i : bi), 0);
+function expoErr(L, st) { return L - (Math.log2(st.N * st.N / st.t) - Math.log2(st.iso / 100)); }
+function errText(err) {
+  const a = Math.abs(err);
+  if (a < .35) return 'Correct exposure';
+  if (a > 3) return err > 0 ? 'Far too bright' : 'Far too dark';
+  return `Too ${err > 0 ? 'bright' : 'dark'} by ${a.toFixed(1)} stop${a >= 1.05 ? 's' : ''}`;
+}
+function mountExpo(host, { L = 12, start, lights = false, onChange } = {}) {
+  const st = { L, N: AP[nearestIdx(AP, start.N)], t: SH[nearestIdx(SH, start.t)], iso: IS[nearestIdx(IS, start.iso)] };
+  const err = () => expoErr(st.L, st);
+  host.innerHTML = `
+    ${lights ? `<div class="chips expo-lights">${LIGHTS.map(([n, v]) => `<button class="chip ${v === st.L ? 'on' : ''}" data-l="${v}">${n}</button>`).join('')}</div>` : ''}
+    <div class="pic expo-pic">${expoSVG(st, err())}</div>
+    <div class="meter" aria-hidden="true">
+      <div class="scale">${[-3, -2, -1, 0, 1, 2, 3].map((n) => `<span>${n > 0 ? '+' + n : n === 0 ? '0' : '−' + Math.abs(n)}</span>`).join('')}</div>
+      <div class="ticks"><i class="needle"></i></div>
+    </div>
+    <p class="meter-text" aria-live="polite"></p>
+    <div class="dials">
+      <label class="dialrow"><span>Aperture</span><input type="range" data-k="N" min="0" max="${AP.length - 1}" step="1" value="${AP.indexOf(st.N)}"><b></b></label>
+      <label class="dialrow"><span>Shutter</span><input type="range" data-k="t" min="0" max="${SH.length - 1}" step="1" value="${SH.indexOf(st.t)}"><b></b></label>
+      <label class="dialrow"><span>ISO</span><input type="range" data-k="iso" min="0" max="${IS.length - 1}" step="1" value="${IS.indexOf(st.iso)}"><b></b></label>
+    </div>
+    <div class="effects"></div>`;
+  const svg = $('.expo-svg', host);
+  const update = () => {
+    const e = err();
+    expoApply(svg, st, e);
+    $('.needle', host).style.left = `${((Math.max(-3.2, Math.min(3.2, e)) + 3) / 6) * 100}%`;
+    $('.meter', host).classList.toggle('ok', Math.abs(e) < .35);
+    $('.meter-text', host).textContent = errText(e);
+    const vals = $$('.dialrow b', host);
+    vals[0].textContent = `f/${st.N}`; vals[1].textContent = fmtT(st.t); vals[2].textContent = `ISO ${st.iso}`;
+    const depth = st.N <= 2.8 ? 'Soft background' : st.N <= 8 ? 'Background fairly sharp' : 'Everything sharp';
+    const motion = st.t <= 1 / 500 ? 'Motion frozen' : st.t <= 1 / 125 ? 'Slight motion blur' : 'Strong motion blur';
+    const grain = st.iso <= 400 ? 'Clean' : st.iso <= 3200 ? 'Some grain' : 'Heavy grain';
+    $('.effects', host).innerHTML = [depth, motion, grain].map((x) => `<span>${x}</span>`).join('');
+    if (onChange) onChange(st, e);
+  };
+  host.addEventListener('input', (ev) => {
+    const k = ev.target.dataset.k; if (!k) return;
+    const i = +ev.target.value;
+    st[k] = k === 'N' ? AP[i] : k === 't' ? SH[i] : IS[i];
+    update();
+  });
+  host.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-l]'); if (!b) return;
+    st.L = +b.dataset.l;
+    $$('[data-l]', host).forEach((x) => x.classList.toggle('on', x === b));
+    update();
+  });
+  update();
+  return { st, err, lock() { $$('input', host).forEach((i) => { i.disabled = true; }); } };
 }
 
 /* ================= Train ================= */
@@ -235,6 +321,7 @@ const DRILL_LIST = [
   { id: 'level', name: 'Level it', desc: 'Straighten a tilted horizon.' },
   { id: 'name', name: 'Name the technique', desc: 'Spot which idea a frame is using.' },
   { id: 'ab', name: 'Which is stronger?', desc: 'Pick the better of two frames.' },
+  { id: 'expo', name: 'Nail the exposure', desc: 'Set aperture, shutter and ISO for the shot. For digital cameras.' },
 ];
 function drillThumb(id) {
   const t = byId('thirds');
@@ -245,6 +332,7 @@ function drillThumb(id) {
     case 'level': return scene(LEVEL_SCENES[0].els, { rot: -8, ov: { t: 'thirds', dots: false } });
     case 'name': return itemScene(byId('spiral'), { ov: true });
     case 'ab': return itemScene(byId('leadroom'), { bad: true });
+    case 'expo': return expoSVG({ N: 2, t: 1 / 30, iso: 400 }, 0);
   }
   return '';
 }
@@ -470,13 +558,42 @@ function makeAB(sess) {
     },
   };
 }
-const DRILLS = { place: makePlace, horizon: makeHorizon, level: makeLevel, name: makeName, ab: makeAB };
+const EXPO = [
+  { prompt: 'A cyclist speeds past in bright sun. Freeze the motion and get the exposure right.', L: 15, ok: (s) => s.t <= 1 / 500, goal: 'Freeze the motion: 1/500 s or faster.', ans: 'f/8, 1/500 s, ISO 100' },
+  { prompt: 'A portrait on a cloudy day. Blur the background and get the exposure right.', L: 12, ok: (s) => s.N <= 2.8, goal: 'Soft background: f/2.8 or wider.', ans: 'f/2.8, 1/500 s, ISO 100' },
+  { prompt: 'A waterfall in the shade, camera on a tripod. Make the water silky.', L: 11, ok: (s) => s.t >= 1 / 4, goal: 'Silky water: 1/4 s or slower.', ans: 'f/22, 1/4 s, ISO 100' },
+  { prompt: 'A birthday party indoors, handheld, no flash. Keep faces sharp.', L: 7, ok: (s) => s.t <= 1 / 60, goal: 'Sharp handheld people: 1/60 s or faster.', ans: 'f/2, 1/60 s, ISO 200' },
+  { prompt: 'A mountain view at midday. Keep everything sharp, front to back, with clean files.', L: 14, ok: (s) => s.N >= 8 && s.iso <= 400, goal: 'Deep focus and low noise: f/8 or smaller, ISO 400 or lower.', ans: 'f/11, 1/125 s, ISO 100' },
+  { prompt: 'A city street at night, handheld. Keep it sharp.', L: 4, ok: (s) => s.t <= 1 / 30, goal: 'Handheld at night: 1/30 s or faster.', ans: 'f/2, 1/30 s, ISO 800' },
+  { prompt: 'A runner on a cloudy afternoon. Show their speed with motion blur.', L: 12, ok: (s) => s.t >= 1 / 60 && s.t <= 1 / 8, goal: 'Motion blur: between 1/60 s and 1/8 s.', ans: 'f/11, 1/30 s, ISO 100' },
+];
+function makeExpo(sess) {
+  const sc = EXPO[unusedIndex(sess, 'expo', EXPO.length)];
+  return {
+    prompt: sc.prompt,
+    mount({ stage, controls, finish }) {
+      stage.classList.add('ab-stage');
+      stage.innerHTML = `<p class="goal">${sc.goal}</p><div class="expo-host"></div>`;
+      let st;
+      do { st = { N: pick(AP), t: pick(SH), iso: pick(IS) }; } while (Math.abs(expoErr(sc.L, st)) < 1.5 || Math.abs(expoErr(sc.L, st)) > 2.6);
+      const w = mountExpo($('.expo-host', stage), { L: sc.L, start: st });
+      controls.innerHTML = '<button class="btn primary wide" data-role="check">Check</button>';
+      $('[data-role=check]', controls).onclick = () => {
+        w.lock();
+        const e = w.err(), met = sc.ok(w.st);
+        const score = Math.round(distScore(Math.abs(e), .35, 2.5) / 2 + (met ? 50 : 0));
+        finish(score, `<b>${met ? 'Goal met.' : 'Goal missed.'}</b> ${sc.goal} <b>Exposure:</b> ${errText(e).toLowerCase()}. One good answer: ${sc.ans}.`);
+      };
+    },
+  };
+}
+const DRILLS = { place: makePlace, horizon: makeHorizon, level: makeLevel, name: makeName, ab: makeAB, expo: makeExpo };
 
 /* ---- sessions ---- */
 let SESSION = null;
 function startSession(kind) {
   const N = 8;
-  const kinds = kind === 'mixed' ? shuffle(['place', 'place', 'horizon', 'level', 'name', 'name', 'ab', 'ab']) : Array(N).fill(kind);
+  const kinds = kind === 'mixed' ? shuffle(['place', 'place', 'horizon', 'level', 'name', 'ab', 'ab', 'expo']) : Array(N).fill(kind);
   SESSION = { kind, i: 0, scores: [], used: {}, rounds: kinds };
   const pg = pushPage(`
     <div class="pagebar"><button class="back" data-act="end-session">Close</button><div class="prog" aria-hidden="true">${kinds.map(() => '<i></i>').join('')}</div></div>
