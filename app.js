@@ -15,7 +15,8 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 const KEY = 'thirds.v1';
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { saved = {}; }
-const S = Object.assign({ read: {}, done: {}, xp: 0, rounds: 0, best: {}, list: [], place: 'any' }, saved);
+const S = Object.assign({ read: {}, done: {}, xp: 0, rounds: 0, best: {}, list: [], place: 'walk' }, saved);
+if (!IDEAS[S.place]) S.place = 'walk';
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* storage full or private mode */ } }
 
 function streak() {
@@ -33,7 +34,8 @@ function levelInfo(xp = S.xp) {
 
 const ALL_ITEMS = SECTIONS.flatMap((s) => s.items.map((it) => Object.assign(it, { sec: s.id })));
 const byId = (id) => ALL_ITEMS.find((i) => i.id === id);
-const allIdeas = () => Object.entries(IDEAS).flatMap(([k, v]) => v.map((t) => ({ t, place: k })));
+const ideaObj = (k, i) => { const [t, how, ex] = IDEAS[k][i]; return { id: `${k}:${i}`, t, how, ex, place: k }; };
+const allIdeas = () => Object.keys(IDEAS).flatMap((k) => IDEAS[k].map((_, i) => ideaObj(k, i)));
 const vbOf = (spec) => (spec && spec.opts && spec.opts.vb) || [0, 0, 300, 200];
 
 function specScene(spec, ov = false, label = 'Illustration') {
@@ -101,20 +103,31 @@ function refreshTab() {
 }
 
 /* ================= Today ================= */
-let IDEA = null;
-function newIdea() {
-  const pool = S.place === 'any' ? allIdeas() : IDEAS[S.place].map((t) => ({ t, place: S.place }));
-  let next;
-  do { next = pick(pool); } while (IDEA && pool.length > 1 && next.t === IDEA.t);
-  IDEA = { t: next.t, place: next.place, twist: pick(TWISTS), tech: pick(COMPOSITION).id };
+function openIdea(id) {
+  const [k, n] = id.split(':'), idea = ideaObj(k, +n), ex = byId(idea.ex) || byId('thirds');
+  const twist = pick(TWISTS), place = PLACES.find((p) => p.id === k);
+  const html = `
+    <div class="pagebar"><button class="back" data-act="back">‹ Today</button></div>
+    <div class="page-body lesson idea-page">
+      <figure class="hero focus">${sceneBox(ex.scene, itemScene(ex, { ov: true }))}</figure>
+      <p class="meta">${place.name}</p>
+      <h1>${idea.t}</h1>
+      <h3 class="ex-h">Example</h3>
+      <p class="sum">${idea.how}</p>
+      <p class="twist"><span>Frame it with:</span> <button class="link inline" data-open="${ex.id}">${ex.name}</button></p>
+      <p class="twist"><span>Twist, if you want one:</span> ${twist}.</p>
+      <div class="row">
+        <button class="btn primary" data-act="shoot-idea" data-id="${id}">Open camera</button>
+        <button class="btn" data-act="save-idea" data-id="${id}" data-twist="${twist}">Add to shot list</button>
+      </div>
+    </div>`;
+  pushPage(html).scrollTop = 0;
 }
 function renderToday() {
   const d = daily(), done = !!S.done[dayKey()], st = streak();
-  if (!IDEA) newIdea();
   const dateStr = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
   const readN = ALL_ITEMS.filter((i) => S.read[i.id]).length;
   const lv = levelInfo();
-  const tech = byId(IDEA.tech);
   $('#v-today').innerHTML = `
   <header class="top">
     <div><p class="date">${dateStr}</p><h1>Today</h1></div>
@@ -133,20 +146,20 @@ function renderToday() {
     <button class="link" data-open="${d.tech.id}">How ${d.tech.name.toLowerCase()} works</button>
   </article>
 
-  <section class="block">
-    <h2 class="h2">Need an idea?</h2>
+  <section class="block" id="ideas">
+    <h2 class="h2">Shot ideas</h2>
+    <p class="blurb">Pick where you are. Tap an idea to see an example.</p>
     <div class="chips" role="group" aria-label="Where are you">
       ${PLACES.map((p) => `<button class="chip ${S.place === p.id ? 'on' : ''}" data-act="place" data-id="${p.id}">${p.name}</button>`).join('')}
     </div>
-    <div class="ideacard">
-      <p class="idea-text">${IDEA.t}.</p>
-      <p class="twist"><span>Twist:</span> ${IDEA.twist}.</p>
-      <p class="twist"><span>Frame it with:</span> <button class="link inline" data-open="${tech.id}">${tech.name}</button></p>
-    </div>
-    <div class="row">
-      <button class="btn" data-act="new-idea">Another idea</button>
-      <button class="btn" data-act="save-idea">Add to shot list</button>
-    </div>
+    <div class="idealist">${IDEAS[S.place].map((_, i) => {
+      const it = ideaObj(S.place, i), ex = byId(it.ex) || byId('thirds');
+      const saved = S.list.some((x) => x.t === it.t);
+      return `<button class="idearow ${saved ? 'saved' : ''}" data-act="idea" data-id="${it.id}">
+        <div class="ithumb">${itemScene(ex)}</div>
+        <div><b>${it.t}</b><span>${ex.name}</span></div>
+      </button>`;
+    }).join('')}</div>
   </section>
 
   <section class="block">
@@ -936,12 +949,23 @@ document.addEventListener('click', async (e) => {
       Cam.challenge = { title: it.name, text: it.try };
       Cam.ov = it.cam || 'thirds'; showTab('camera'); break;
     }
-    case 'place': S.place = id; save(); newIdea(); renderToday(); break;
-    case 'new-idea': newIdea(); renderToday(); break;
+    case 'place': {
+      S.place = id; save();
+      const v = $('#v-today'), top = v.scrollTop; renderToday(); v.scrollTop = top; break;
+    }
+    case 'idea': openIdea(id); break;
+    case 'shoot-idea': {
+      const it = ideaObj(...id.split(':').map((x, i) => (i ? +x : x))), ex = byId(it.ex);
+      Cam.challenge = { title: it.t, text: it.how };
+      Cam.ov = (ex && ex.cam) || 'thirds'; closeAllPages(); showTab('camera'); break;
+    }
     case 'save-idea':
-      if (S.list.some((s) => s.t === IDEA.t && s.twist === IDEA.twist)) { toast('Already on your shot list.'); break; }
-      S.list.unshift({ id: Date.now().toString(36), t: IDEA.t, twist: IDEA.twist, done: false });
+    {
+      const it = ideaObj(...id.split(':').map((x, i) => (i ? +x : x)));
+      if (S.list.some((s) => s.t === it.t)) { toast('Already on your shot list.'); break; }
+      S.list.unshift({ id: Date.now().toString(36), t: it.t, twist: el.dataset.twist, done: false });
       save(); toast('Added to your shot list.'); renderToday(); break;
+    }
     case 'shot-toggle': { const s = S.list.find((x) => x.id === id); if (s) { s.done = !s.done; save(); renderToday(); } break; }
     case 'shot-remove': S.list = S.list.filter((x) => x.id !== id); save(); renderToday(); break;
     case 'toggle-ov': {
