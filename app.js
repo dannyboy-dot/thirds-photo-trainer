@@ -67,8 +67,19 @@ function sceneBox(spec, inner, cls = '') {
 
 function daily() {
   const r = rng(hash('thirds' + dayKey()));
-  return { tech: pick(COMPOSITION, r), idea: pick(allIdeas(), r), twist: pick(TWISTS, r) };
+  const tech = pick(COMPOSITION, r), all = allIdeas(), match = all.filter((i) => i.ex === tech.id);
+  return { tech, idea: pick(match.length ? match : all, r), twist: pick(TWISTS, r) };
 }
+function weekTheme(d = new Date()) {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
+  const wk = Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7);
+  return { wk, theme: WEEKS[(wk - 1) % WEEKS.length] };
+}
+const secOf = (id) => SECTIONS.find((s) => s.id === id);
+const secCover = (s) => (s.items.find((it) => it.scene) || byId('thirds')).scene;
+const secRead = (s) => s.items.filter((it) => S.read[it.id]).length;
+const galSpec = (g) => g[1] || (byId(g[2]) || byId('thirds')).scene;
 
 /* ================= pages (pushed screens) ================= */
 function pushPage(html, { replace = false, cls = '' } = {}) {
@@ -93,6 +104,8 @@ function popPage() {
   if (pg._onclose) pg._onclose();
   pg.classList.remove('in', 'no-anim');
   const done = () => pg.remove();
+  const under = pg.previousElementSibling;
+  if (under && under.dataset.sec) $$('[data-open]', under).forEach((b) => b.classList.toggle('read', !!S.read[b.dataset.open]));
   pg.addEventListener('transitionend', done, { once: true });
   setTimeout(done, 450);
   refreshTab();
@@ -161,6 +174,12 @@ function renderToday() {
     <button class="link" data-open="${d.tech.id}">How ${d.tech.name.toLowerCase()} works</button>
   </article>
 
+  <button class="theme-card" data-open="weeks">
+    <span class="meta">Week ${weekTheme().wk} theme</span>
+    <b>${weekTheme().theme}</b>
+    <span class="muted">Shoot it any time this week. See all 52 themes</span>
+  </button>
+
   <section class="block" id="ideas">
     <h2 class="h2">Shot ideas</h2>
     <p class="blurb">Pick where you are. Tap an idea to see an example.</p>
@@ -200,28 +219,61 @@ function renderToday() {
 }
 
 /* ================= Learn ================= */
+let LQ = '';
 function renderLearn() {
   const readN = ALL_ITEMS.filter((i) => S.read[i.id]).length;
-  let h = `<header class="top"><div><h1>Learn</h1><p class="sub">${readN} of ${ALL_ITEMS.length} lessons read</p></div></header>
-    <nav class="chips jump">${SECTIONS.map((s) => `<button class="chip" data-act="jump" data-id="${s.id}">${s.title}</button>`).join('')}</nav>`;
-  for (const s of SECTIONS) {
-    h += `<section class="block" id="sec-${s.id}"><h2 class="h2">${s.title}</h2><p class="blurb">${s.blurb}</p>`;
-    const pics = s.items.filter((it) => it.scene), plain = s.items.filter((it) => !it.scene);
-    if (pics.length) {
-      h += `<div class="cards">${pics.map((it) => `
+  $('#v-learn').innerHTML = `<header class="top"><div><h1>Learn</h1><p class="sub">${readN} of ${ALL_ITEMS.length} lessons read</p></div></header>
+    <label class="search"><span class="sr">Search lessons</span><input id="lq" type="search" placeholder="Search ${ALL_ITEMS.length} lessons" autocomplete="off" value="${LQ.replace(/"/g, '&quot;')}"></label>
+    <div id="lres"></div>
+    <div class="secgrid" id="lsecs">${SECTIONS.map((s) => {
+      const n = secRead(s), cover = secCover(s);
+      return `<button class="sectile ${n === s.items.length ? 'complete' : ''}" data-act="section" data-id="${s.id}">
+        <div class="sthumb" data-lazy="${s.id}"></div>
+        <div class="stext"><b>${s.title}</b><span>${s.items.length} lessons${n ? `, ${n} read` : ''}</span></div>
+        <i class="sbar"><i style="width:${Math.round(100 * n / s.items.length)}%"></i></i>
+      </button>`;
+    }).join('')}</div>`;
+  lazyThumbs($('#v-learn'), (id) => specScene(secCover(secOf(id)), false, secOf(id).title));
+  const q = $('#lq');
+  q.oninput = () => { LQ = q.value; learnResults(); };
+  learnResults();
+}
+const strip = (h) => h.replace(/<[^>]+>/g, '');
+function learnResults() {
+  const q = LQ.trim().toLowerCase(), res = $('#lres'), grid = $('#lsecs');
+  if (!q) { res.innerHTML = ''; grid.hidden = false; return; }
+  const words = q.split(/\s+/);
+  const hits = ALL_ITEMS.map((it) => {
+    const name = it.name.toLowerCase(), text = strip([it.sum, ...(it.body || []), ...(it.steps || []), it.try || ''].join(' ')).toLowerCase();
+    if (!words.every((w) => name.includes(w) || text.includes(w))) return null;
+    return [words.reduce((a, w) => a + (name.includes(w) ? 3 : 1), 0), it];
+  }).filter(Boolean).sort((a, b) => b[0] - a[0]).map((x) => x[1]);
+  grid.hidden = true;
+  res.innerHTML = hits.length ? `<p class="muted">${hits.length} ${hits.length === 1 ? 'lesson' : 'lessons'}</p><div class="rows">${hits.map((it) => `
+    <button class="rowitem ${S.read[it.id] ? 'read' : ''}" data-open="${it.id}"><small>${secOf(it.sec).title}</small><b>${it.name}</b><span>${it.sum}</span></button>`).join('')}</div>`
+    : '<p class="empty">No lessons match. Try a shorter word, like “light” or “night”.</p>';
+}
+function openSection(id, replace = false) {
+  const s = secOf(id); if (!s) return;
+  const pics = s.items.filter((it) => it.scene), plain = s.items.filter((it) => !it.scene), n = secRead(s);
+  const pg = pushPage(`
+    <div class="pagebar"><button class="back" data-act="back">‹ Learn</button></div>
+    <div class="page-body secpage">
+      <h1>${s.title}</h1>
+      <p class="sum">${s.blurb}</p>
+      <p class="muted">${n} of ${s.items.length} read</p>
+      ${pics.length ? `<div class="cards">${pics.map((it) => `
         <button class="card ${S.read[it.id] ? 'read' : ''}" data-open="${it.id}">
           <div class="thumb" data-lazy="${it.id}"></div>
           <span>${it.name}</span>
-        </button>`).join('')}</div>`;
-    }
-    if (plain.length) {
-      h += `<div class="rows ${pics.length ? 'after-cards' : ''}">${plain.map((it) => `
-        <button class="rowitem ${S.read[it.id] ? 'read' : ''}" data-open="${it.id}"><b>${it.name}</b><span>${it.sum}</span></button>`).join('')}</div>`;
-    }
-    h += '</section>';
-  }
-  $('#v-learn').innerHTML = h;
-  lazyThumbs($('#v-learn'), (id) => itemScene(byId(id)));
+        </button>`).join('')}</div>` : ''}
+      ${plain.length ? `<div class="rows ${pics.length ? 'after-cards' : ''}">${plain.map((it) => `
+        <button class="rowitem ${S.read[it.id] ? 'read' : ''}" data-open="${it.id}"><b>${it.name}</b><span>${it.sum}</span></button>`).join('')}</div>` : ''}
+    </div>`, { replace });
+  pg.id = 'sp-' + id;
+  pg.dataset.sec = id;
+  pg.scrollTop = 0;
+  lazyThumbs(pg, (iid) => itemScene(byId(iid)));
 }
 
 function openItem(id, replace = false) {
@@ -253,6 +305,15 @@ function openItem(id, replace = false) {
       ${it.pair.note ? `<p>${it.pair.note}</p>` : ''}
     </section>` : '';
   const steps = it.steps ? `<ol class="steps">${it.steps.map((t) => `<li>${t}</li>`).join('')}</ol>` : '';
+  const gallery = it.gallery ? `
+    <section class="gallery">
+      <h3>${it.gallery.length} examples</h3>
+      <div class="gal">${it.gallery.map((g) => `<figure>${sceneBox(galSpec(g), specScene(galSpec(g), false, g[0]))}<figcaption>${g[0]}</figcaption></figure>`).join('')}</div>
+    </section>` : '';
+  const research = it.research ? `
+    <aside class="research"><h3>What the research says</h3><p>${it.research.text}</p>
+      <p class="refs">${it.research.src.map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`).join('')}</p></aside>` : '';
+  const sources = it.src ? `<footer class="sources"><h3>Further reading</h3>${it.src.map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`).join('')}</footer>` : '';
   const widget = it.widget === 'expo' ? `
     <section class="widget">
       <h3>Exposure simulator</h3>
@@ -269,12 +330,15 @@ function openItem(id, replace = false) {
       ${steps}
       ${it.try ? `<aside class="try"><h3>Try this</h3><p>${it.try}</p></aside>` : ''}
       ${widget}
+      ${gallery}
       ${compare}
+      ${research}
       ${it.sec === 'comp' ? `<button class="btn primary wide" data-act="practice" data-id="${it.id}">Practice in camera</button>` : ''}
       <nav class="pn">
         ${prev ? `<button data-open="${prev.id}" data-replace="1"><small>Previous</small>${prev.name}</button>` : '<span></span>'}
         ${next ? `<button class="nx" data-open="${next.id}" data-replace="1"><small>Next</small>${next.name}</button>` : '<span></span>'}
       </nav>
+      ${sources}
     </div>`;
   const pg = pushPage(html, { replace });
   pg.scrollTop = 0;
@@ -352,6 +416,7 @@ const DRILL_LIST = [
   { id: 'level', name: 'Level it', desc: 'Straighten a tilted horizon.' },
   { id: 'name', name: 'Name the technique', desc: 'Spot which idea a frame is using.' },
   { id: 'ab', name: 'Which is stronger?', desc: 'Pick the better of two frames.' },
+  { id: 'light', name: 'Read the light', desc: 'Name the lighting pattern, its quality, or its key.' },
   { id: 'expo', name: 'Nail the exposure', desc: 'Set aperture, shutter and ISO for the shot. For digital cameras.' },
 ];
 function drillThumb(id) {
@@ -364,6 +429,7 @@ function drillThumb(id) {
     case 'name': return itemScene(byId('spiral'), { ov: true });
     case 'ab': return itemScene(byId('leadroom'), { bad: true });
     case 'expo': return expoSVG({ N: 2, t: 1 / 30, iso: 400 }, 0);
+    case 'light': return specScene(LIGHT_QUIZ[1].spec);
   }
   return '';
 }
@@ -618,13 +684,32 @@ function makeExpo(sess) {
     },
   };
 }
-const DRILLS = { place: makePlace, horizon: makeHorizon, level: makeLevel, name: makeName, ab: makeAB, expo: makeExpo };
+function makeLight(sess) {
+  const q = LIGHT_QUIZ[unusedIndex(sess, 'light', LIGHT_QUIZ.length)];
+  const [prompt, opts] = LIGHT_CATS[q.cat];
+  return {
+    prompt,
+    mount({ stage, controls, finish }) {
+      stage.innerHTML = sceneBox(q.spec, specScene(q.spec));
+      controls.innerHTML = `<div class="options">${opts.map((o) => `<button class="opt" data-a="${o}">${o}</button>`).join('')}</div>`;
+      $$('.opt', controls).forEach((b) => {
+        b.onclick = () => {
+          const ok = b.dataset.a === q.a;
+          $$('.opt', controls).forEach((x) => { x.disabled = true; if (x.dataset.a === q.a) x.classList.add('right'); });
+          if (!ok) b.classList.add('wrong');
+          finish(ok ? 100 : 0, `<b>${q.a}.</b> ${q.why}`, true);
+        };
+      });
+    },
+  };
+}
+const DRILLS = { place: makePlace, horizon: makeHorizon, level: makeLevel, name: makeName, ab: makeAB, expo: makeExpo, light: makeLight };
 
 /* ---- sessions ---- */
 let SESSION = null;
 function startSession(kind) {
   const N = 8;
-  const kinds = kind === 'mixed' ? shuffle(['place', 'place', 'horizon', 'level', 'name', 'ab', 'ab', 'expo']) : Array(N).fill(kind);
+  const kinds = kind === 'mixed' ? shuffle(['place', 'place', 'horizon', 'level', 'name', 'ab', 'light', 'expo']) : Array(N).fill(kind);
   SESSION = { kind, i: 0, scores: [], used: {}, rounds: kinds };
   const pg = pushPage(`
     <div class="pagebar"><button class="back" data-act="end-session">Close</button><div class="prog" aria-hidden="true">${kinds.map(() => '<i></i>').join('')}</div></div>
@@ -681,14 +766,18 @@ function nextRound() {
 }
 
 /* ================= Camera ================= */
-const GUIDES = [['off', 'Off'], ['thirds', 'Thirds'], ['phi', 'Phi grid'], ['spiral', 'Spiral'], ['diagonals', 'Golden triangle'], ['armature', 'Armature'], ['rabatment', 'Rabatment'], ['center', 'Center']];
-const Cam = { stream: null, facing: 'environment', ov: 'thirds', spiralO: 0, diagFlip: false, level: false, want: false, challenge: null, roll: 0 };
+const GUIDES = [['off', 'Off'], ['thirds', 'Thirds'], ['phi', 'Phi grid'], ['spiral', 'Spiral'], ['diagonals', 'Golden triangle'], ['armature', 'Armature'], ['rabatment', 'Rabatment'], ['center', 'Center'], ['crop', 'Crop']];
+const CROPS = [['1:1', 1], ['4:5', .8], ['16:9', 16 / 9], ['2.39:1', 2.39]];
+const cropSpec = (i) => ({ t: 'crop', r: CROPS[i][1], thirds: true, o: .55 });
+const cropLabel = (i) => `Crop ${CROPS[i][0]} ↻`;
+const Cam = { stream: null, facing: 'environment', ov: 'thirds', spiralO: 0, cropI: 1, diagFlip: false, level: false, want: false, challenge: null, roll: 0 };
 const video = $('#video');
 
 function camGuideSpec() {
   if (Cam.ov === 'off') return null;
   if (Cam.ov === 'spiral') return { t: 'spiral', o: Cam.spiralO };
   if (Cam.ov === 'diagonals') return { t: 'diagonals', flip: Cam.diagFlip };
+  if (Cam.ov === 'crop') return cropSpec(Cam.cropI);
   return Cam.ov;
 }
 function renderGuides() {
@@ -696,6 +785,7 @@ function renderGuides() {
     let l = label;
     if (id === 'spiral' && Cam.ov === 'spiral') l = 'Spiral ↻';
     if (id === 'diagonals' && Cam.ov === 'diagonals') l = 'Golden triangle ↔';
+    if (id === 'crop' && Cam.ov === 'crop') l = cropLabel(Cam.cropI);
     return `<button class="chip ${Cam.ov === id ? 'on' : ''}" data-act="guide" data-id="${id}">${l}</button>`;
   }).join('');
   const ch = $('#camChallenge');
@@ -884,9 +974,15 @@ const CHECKS = [
   'The background doesn’t fight the subject.',
   'There’s room in the direction the subject faces.',
 ];
+const CRITIQUE = [
+  ['Describe', 'What’s in the frame? Subject, setting, light, colors. Facts only.'],
+  ['Analyze', 'How is it built? Where does your eye go first, and what leads it there?'],
+  ['Interpret', 'What is it about? What mood does it have, and which choices create it?'],
+  ['Judge', 'Does it work? Name one change that would make it stronger next time.'],
+];
 function openReview(blob, rec) {
   const url = URL.createObjectURL(blob);
-  let ov = 'thirds', spO = 0;
+  let ov = 'thirds', spO = 0, crI = 1;
   const pg = pushPage(`
     <div class="pagebar"><button class="back" data-act="back">‹ Back</button><span class="pb-title">Review</span></div>
     <div class="page-body review">
@@ -895,6 +991,9 @@ function openReview(blob, rec) {
       ${rec && rec.note ? `<p class="muted">Shot for: ${rec.note}</p>` : ''}
       <h3 class="h3">Check your frame</h3>
       <ul class="checks">${CHECKS.map((c, i) => `<li><button class="check" data-i="${i}" aria-pressed="false"></button><span>${c}</span></li>`).join('')}</ul>
+      <h3 class="h3">Critique it</h3>
+      <p class="muted">Answer each step out loud, in order. Don’t skip ahead to judging.</p>
+      <ol class="steps critique">${CRITIQUE.map(([h, q]) => `<li><b>${h}.</b> ${q}</li>`).join('')}</ol>
       <div class="row">
         <button class="btn primary" data-role="share">Save or share</button>
         ${rec ? '<button class="btn danger" data-role="delete">Delete</button>' : ''}
@@ -905,15 +1004,16 @@ function openReview(blob, rec) {
   const draw = () => {
     if (!img.naturalWidth) return;
     svg.setAttribute('viewBox', `0 0 ${img.naturalWidth} ${img.naturalHeight}`);
-    const spec = ov === 'off' ? null : ov === 'spiral' ? { t: 'spiral', o: spO } : ov;
+    const spec = ov === 'off' ? null : ov === 'spiral' ? { t: 'spiral', o: spO } : ov === 'crop' ? cropSpec(crI) : ov;
     svg.innerHTML = spec ? overlay(spec, img.naturalWidth, img.naturalHeight) : '';
-    chips.innerHTML = GUIDES.map(([id, l]) => `<button class="chip ${ov === id ? 'on' : ''}" data-g="${id}">${id === 'spiral' && ov === 'spiral' ? 'Spiral ↻' : l}</button>`).join('');
+    chips.innerHTML = GUIDES.map(([id, l]) => `<button class="chip ${ov === id ? 'on' : ''}" data-g="${id}">${id === 'spiral' && ov === 'spiral' ? 'Spiral ↻' : id === 'crop' && ov === 'crop' ? cropLabel(crI) : l}</button>`).join('');
   };
   img.onload = draw;
   img.src = url;
   chips.onclick = (e) => {
     const b = e.target.closest('[data-g]'); if (!b) return;
     if (b.dataset.g === 'spiral' && ov === 'spiral') spO = (spO + 1) % 4;
+    if (b.dataset.g === 'crop' && ov === 'crop') crI = (crI + 1) % CROPS.length;
     ov = b.dataset.g; draw();
   };
   $('.checks', pg).onclick = (e) => {
@@ -950,7 +1050,8 @@ document.addEventListener('click', async (e) => {
   const act = el.dataset.act, id = el.dataset.id;
   switch (act) {
     case 'jump': { const sec = $('#sec-' + id); if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); break; }
-      case 'back': popPage(); break;
+    case 'back': popPage(); break;
+    case 'section': openSection(id); break;
     case 'mark-daily': {
       const k = dayKey();
       if (S.done[k]) delete S.done[k]; else { S.done[k] = 1; toast(streak() > 1 ? `${streak()} days in a row.` : 'Assignment done. See you tomorrow.'); }
@@ -1001,6 +1102,7 @@ document.addEventListener('click', async (e) => {
     case 'guide':
       if (id === 'spiral' && Cam.ov === 'spiral') Cam.spiralO = (Cam.spiralO + 1) % 4;
       else if (id === 'diagonals' && Cam.ov === 'diagonals') Cam.diagFlip = !Cam.diagFlip;
+      else if (id === 'crop' && Cam.ov === 'crop') Cam.cropI = (Cam.cropI + 1) % CROPS.length;
       Cam.ov = id; renderGuides(); drawCamOverlay(); break;
     case 'clear-challenge': Cam.challenge = null; renderGuides(); requestAnimationFrame(camLayout); break;
     case 'shutter': shutter(); break;

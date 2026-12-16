@@ -24,7 +24,7 @@ function drawEls(els, c) {
   }).join('');
 }
 
-const DIAGRAMS = new Set(['apertures', 'tri3', 'dial', 'histo', 'fov', 'sensor', 'kelvin', 'angle', 'light']);
+const DIAGRAMS = new Set(['apertures', 'tri3', 'dial', 'histo', 'fov', 'sensor', 'kelvin', 'angle', 'light', 'zones', 'hues']);
 /* the photographic finish: lens vignette plus film grain, on every picture that isn't a diagram */
 function finish(vb, opts) {
   const id = 'fin' + (++UID), gs = r1(vb[2] / 300 * 70);
@@ -45,6 +45,16 @@ function scene(els, opts = {}) {
     c.defs.push(`<filter id="${fid}" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="${r * k} 0 0 0 0 0 ${g * k} 0 0 0 0 0 ${b * k} 0 0 0 0 0 1 0"/></filter>`);
     body = `<g filter="url(#${fid})">${body}</g>`;
   }
+  if (opts.gray || opts.sepia || opts.contrast || opts.sat != null) {
+    const fid = c.id + 'gx'; let f = '';
+    if (opts.gray || opts.sepia) f += '<feColorMatrix type="saturate" values="0"/>';
+    else if (opts.sat != null) f += `<feColorMatrix type="saturate" values="${opts.sat}"/>`;
+    if (opts.sepia) f += '<feColorMatrix type="matrix" values="1.08 0 0 0 .03 0 .97 0 0 .01 0 0 .78 0 0 0 0 0 1 0"/>';
+    if (opts.contrast) { const k = opts.contrast, b = r1((1 - k) / 2 * 100) / 100; f += `<feComponentTransfer>${['R', 'G', 'B'].map((ch) => `<feFunc${ch} type="linear" slope="${k}" intercept="${b}"/>`).join('')}</feComponentTransfer>`; }
+    c.defs.push(`<filter id="${fid}" color-interpolation-filters="sRGB">${f}</filter>`);
+    body = `<g filter="url(#${fid})">${body}</g>`;
+  }
+  if (opts.soft) body = `<g filter="${BLUR(c, opts.soft)}">${body}</g>`;
   if (opts.rot) {
     body = `<g transform="rotate(${r1(opts.rot)} 150 100) translate(150 100) scale(1.38) translate(-150 -100)">${body}</g>`;
   }
@@ -559,7 +569,7 @@ function spiralEye(w, h, o = 0) {
 
 function overlay(spec, w, h, x0 = 0, y0 = 0) {
   const list = Array.isArray(spec) ? spec : [spec];
-  const L = [], dots = [], extra = [];
+  const L = [], dots = [], extra = [], masks = [];
   const ln = (a, b, c, d) => L.push(`M${r1(x0 + a)},${r1(y0 + b)} L${r1(x0 + c)},${r1(y0 + d)}`);
   for (const raw of list) {
     const o = typeof raw === 'string' ? { t: raw } : raw;
@@ -625,6 +635,13 @@ function overlay(spec, w, h, x0 = 0, y0 = 0) {
       case 'rabatment':
         if (w >= h) { ln(h, 0, h, h); ln(w - h, 0, w - h, h); } else { ln(0, w, w, w); ln(0, h - w, w, h - w); }
         break;
+      case 'crop': {
+        const r = o.r, cw = w / h > r ? h * r : w, ch = w / h > r ? h : w / r, cx = (w - cw) / 2, cy = (h - ch) / 2;
+        masks.push(`<path fill-rule="evenodd" d="M${x0 - 5},${y0 - 5} h${w + 10} v${h + 10} h${-w - 10} Z M${r1(x0 + cx)},${r1(y0 + cy)} h${r1(cw)} v${r1(ch)} h${r1(-cw)} Z" fill="#000" opacity="${o.o ?? .62}"/>`);
+        L.push(`M${r1(x0 + cx)},${r1(y0 + cy)} h${r1(cw)} v${r1(ch)} h${r1(-cw)} Z`);
+        if (o.thirds) { ln(cx + cw / 3, cy, cx + cw / 3, cy + ch); ln(cx + 2 * cw / 3, cy, cx + 2 * cw / 3, cy + ch); ln(cx, cy + ch / 3, cx + cw, cy + ch / 3); ln(cx, cy + 2 * ch / 3, cx + cw, cy + 2 * ch / 3); }
+        break;
+      }
       case 'path': L.push(o.d); break;
       case 'hline': ln(0, o.y, w, o.y); break;
       case 'vline': ln(o.x, 0, o.x, h); break;
@@ -652,7 +669,7 @@ function overlay(spec, w, h, x0 = 0, y0 = 0) {
   }
   const d = L.join(' ');
   const dr = Math.max(w, h) / 110;
-  return (d ? `<path d="${d}" class="ovl-shadow"/><path d="${d}" class="ovl"/>` : '') +
+  return masks.join('') + (d ? `<path d="${d}" class="ovl-shadow"/><path d="${d}" class="ovl"/>` : '') +
     dots.map(([x, y]) => `<circle cx="${r1(x0 + x)}" cy="${r1(y0 + y)}" r="${r1(dr)}" fill="${ACC}" stroke="#000" stroke-opacity=".35" stroke-width="1" vector-effect="non-scaling-stroke"/>`).join('') +
     extra.join('');
 }
@@ -1283,4 +1300,217 @@ DRAW.cliff = (e, c) => {
   for (let k = 0; k < 22; k++) { const x = R() * x1; st += `<path d="M${r1(x)},-10 Q${r1(x + (R() - .5) * 12)},${r1(e.y * .5)} ${r1(x + (R() - .5) * 10)},${e.y}" stroke="${R() > .5 ? '#000' : '#fff'}" stroke-opacity="${r1((.06 + R() * .1) * 100) / 100}" stroke-width="${r1(1 + R() * 4)}" fill="none"/>`; }
   for (let k = 0; k < 8; k++) { const y = R() * e.y; st += `<path d="M-10,${r1(y)} L${r1(x1 * (.4 + R() * .6))},${r1(y + (R() - .5) * 10)}" stroke="#000" stroke-opacity=".18" stroke-width="${r1(1 + R() * 2)}" fill="none"/>`; }
   return `<g filter="${ROUGH(c, 4, .05)}"><path d="${d}" fill="${lg(c, [[0, shade(col, -.25)], [.7, col], [1, shade(col, .2)]], 0, 0, 1, 0)}"/>${st}</g>`;
+};
+
+/* ================= v6 additions ================= */
+/* a sub-picture: draws els (on the usual 300×200 canvas) into a box, e.g. for diptychs */
+DRAW.panel = (e, c) => {
+  const cc = Object.assign({}, c, { id: c.id + 'p' + (c.n++), n: 0, f: {}, pal: PAL[e.pal || 'dusk'] });
+  const fs = (list) => { for (const q of list || []) { if (!q) continue; if (q.t === 'sun') return q; } return null; };
+  cc.sun = fs(e.els); cc.light = e.light;
+  const vb = e.vb || [0, 0, 300, e.h * 300 / e.w], cid = cc.id + 'clip', k = e.w / vb[2];
+  c.defs.push(`<clipPath id="${cid}"><rect x="${vb[0]}" y="${vb[1]}" width="${vb[2]}" height="${vb[3]}"/></clipPath>`);
+  return `<g transform="translate(${e.x},${e.y}) scale(${r1(k * 10000) / 10000}) translate(${-vb[0]},${-vb[1]})"><g clip-path="url(#${cid})">${drawEls(e.els, cc)}</g></g>`;
+};
+/* directional blur of a group: panning, camera movement, smooth water */
+DRAW.mblur = (e, c) => {
+  const dx = e.dx ?? 0, dy = e.dy ?? 0;
+  const f = filt(c, 'mb' + Math.round(dx * 10) + '_' + Math.round(dy * 10), `<feGaussianBlur stdDeviation="${dx} ${dy}"/>`, 'x="-20%" y="-20%" width="140%" height="140%"');
+  return `<g filter="${f}"${e.o != null ? ` opacity="${e.o}"` : ''}>${drawEls(e.els, c)}</g>`;
+};
+/* head-and-shoulders portrait for the lighting lessons. The key light comes from picture-left
+   (side: 1 mirrors it). light: flat | loop | rembrandt | butterfly | split | rim | rimfill */
+DRAW.head = (e, c) => {
+  const s = e.s || 1, x = e.x ?? 150, y = e.y ?? 100, mir = e.side === 1 ? -1 : 1, lt = e.light || 'loop';
+  const skin = e.skin || '#d2a07f', hair = e.hair || '#2b1d16', shirt = e.shirt || '#3d4a5c';
+  const soft = e.soft ?? 1.1, dk = shade(skin, -.62), id = c.id + 'h' + (c.n++);
+  const FACE = 'M66,90 Q66,52 100,50 Q134,52 134,90 Q134,118 120,132 Q110,142 100,142 Q90,142 80,132 Q66,118 66,90 Z';
+  const NECK = 'M86,124 L114,124 L116,156 Q100,166 84,156 Z';
+  const BODY = 'M18,212 Q24,170 62,161 Q82,156 88,149 L112,149 Q118,156 138,161 Q176,170 182,212 Z';
+  const BACKHAIR = 'M57,98 Q52,38 100,33 Q148,38 143,98 Q144,126 138,146 L62,146 Q56,126 57,98 Z';
+  const EARS = '<ellipse cx="65" cy="96" rx="6" ry="10"/><ellipse cx="135" cy="96" rx="6" ry="10"/>';
+  c.defs.push(`<clipPath id="${id}"><path d="${FACE}"/><path d="${NECK}"/>${EARS}</clipPath>`);
+  const sil = (fill) => `<path d="${BODY}" fill="${fill}"/><path d="${BACKHAIR}" fill="${fill}"/><path d="${NECK}" fill="${fill}"/><g fill="${fill}">${EARS}</g><path d="${FACE}" fill="${fill}"/>`;
+  let g = '';
+  if (e.wall) { // the head's shadow on the wall behind
+    const hard = soft < 3;
+    g += `<g transform="translate(${hard ? 34 : 30},8)" opacity="${hard ? .5 : .22}" filter="${BLUR(c, hard ? .7 : 10)}">${sil('#000')}</g>`;
+  }
+  const shirtF = lg(c, [[0, shade(shirt, .18)], [.55, shirt], [1, shade(shirt, -.4)]], 0, 0, 1, 0);
+  g += `<path d="${BODY}" fill="${shirtF}"/><path d="M88,149 Q100,170 112,149" fill="none" stroke="${shade(shirt, -.45)}" stroke-width="2"/>`;
+  g += `<path d="${BACKHAIR}" fill="${hair}"/>`;
+  g += `<path d="${NECK}" fill="${lg(c, [[0, shade(skin, lt === 'flat' ? -.2 : lt === 'butterfly' ? -.55 : -.45)], [.45, shade(skin, -.12)], [1, shade(skin, -.06)]], 0, 0, 0, 1)}"/><g fill="${shade(skin, -.04)}">${EARS}</g>`;
+  g += `<path d="${FACE}" fill="${skin}"/>`;
+  // soft modelling from the key side
+  const model = lt === 'flat' || lt === 'butterfly' ? [[0, '#000', .1], [.25, '#000', 0], [.75, '#000', 0], [1, '#000', .1]] : lt === 'rembrandt' || lt === 'split' ? [[0, '#fff', .1], [.4, '#000', 0], [1, '#000', 0]] : [[0, '#fff', .1], [.35, '#000', 0], [1, '#000', .2]];
+  let sh = `<rect x="40" y="30" width="120" height="140" fill="${lg(c, model, 0, 0, 1, 0)}"/>`;
+  // eye sockets and cheek hollows, a little for every light
+  sh += `<g opacity="${lt === 'flat' ? .05 : .12}" fill="${dk}" filter="${BLUR(c, 3)}"><ellipse cx="86" cy="90" rx="11" ry="6"/><ellipse cx="114" cy="90" rx="11" ry="6"/></g>`;
+  let hard = '';
+  if (lt === 'split') hard = `<path d="M100,30 L100,86 Q104,92 104,104 L106,112 L101,117 L100,124 L100,180 L180,180 L180,30 Z"/>`;
+  if (lt === 'rembrandt') hard = `<path fill-rule="evenodd" d="M116,30 Q114,62 102,84 Q105,92 106,104 L108,111 L103,117 Q104,124 106,130 Q107,136 106,142 L104,180 L180,180 L180,30 Z M106.8,99.5 L123.5,98.5 L107.8,117.5 Z"/>`;
+  if (lt === 'loop') hard = `<path d="M104,113 Q110.5,112.5 113,117.5 Q111.5,121.5 106.5,119.5 Q104,117 104,113 Z" opacity=".85"/><rect x="129" y="40" width="20" height="120" opacity=".6"/>`;
+  if (lt === 'butterfly') hard = `<path d="M91.5,114.5 Q95,122.5 100,119.5 Q105,122.5 108.5,114.5 Q104.5,117 100,116.5 Q95.5,117 91.5,114.5 Z"/><g opacity=".45"><rect x="58" y="60" width="12" height="80"/><rect x="130" y="60" width="12" height="80"/></g>`;
+  if (lt === 'rim' || lt === 'rimfill') hard = `<rect x="40" y="30" width="120" height="150" opacity="${lt === 'rim' ? .78 : .22}"/>`;
+  sh += `<g fill="${dk}" opacity="${lt === 'rim' || lt === 'rimfill' ? 1 : .82}" filter="${BLUR(c, soft)}">${hard}</g>`;
+  // chin shadow on the neck
+  if (lt === 'rim' || lt === 'rimfill') sh += `<g filter="${BLUR(c, 1.2)}" fill="none" stroke="#ffe3b0" stroke-width="4.5" opacity=".9" stroke-linecap="round"><path d="M82,134 Q66,118 66,90 Q66,62 82,53 M118,134 Q134,118 134,90 Q134,62 118,53 M85.5,128 L84,156 M114.5,128 L116,156"/></g>`;
+  g += `<g clip-path="url(#${id})">${sh}</g>`;
+  if (lt === 'rim' || lt === 'rimfill') g += `<path d="M62,146 Q56,126 57,98 Q52,38 100,33 Q148,38 143,98 Q144,126 138,146" fill="none" stroke="#ffe0a6" stroke-width="2.4" opacity=".85" filter="${BLUR(c, 1.6)}"/><path d="M18,212 Q24,170 62,161 Q78,157 84,152 M116,152 Q122,157 138,161 Q176,170 182,212" fill="none" stroke="#ffe0a6" stroke-width="2" opacity=".5" filter="${BLUR(c, 1.6)}"/>`;
+  // fringe
+  g += `<path d="M62,95 Q58,40 100,37 Q142,40 138,95 Q136,70 124,62 Q112,56 100,58 Q86,58 74,66 Q64,74 62,95 Z" fill="${lg(c, [[0, shade(hair, .2)], [1, shade(hair, -.2)]], 0, 0, 1, 1)}"/>`;
+  // features
+  const lidOp = lt === 'rim' ? .5 : 1;
+  for (const ex of [86, 114]) {
+    const inShadow = (lt === 'split' || lt === 'rembrandt') && ex > 100;
+    g += `<ellipse cx="${ex}" cy="92" rx="6.4" ry="3.5" fill="${inShadow ? '#8f8378' : '#efe9e1'}" opacity="${lidOp}"/><circle cx="${ex}" cy="92" r="3" fill="#4a3424"/><circle cx="${ex}" cy="92" r="1.4" fill="#100b08"/>`;
+    if (!inShadow && lt !== 'rim') g += `<circle cx="${ex - 1.2}" cy="${lt === 'butterfly' ? 90.6 : 91}" r=".9" fill="#fff"/>`;
+    g += `<path d="M${ex - 6.8},91.6 Q${ex},87.2 ${ex + 6.8},91.6" stroke="#2a1a14" stroke-width="1.1" fill="none" stroke-linecap="round"/>`;
+    g += `<path d="M${ex - 8},${ex < 100 ? 83.5 : 82.5} Q${ex},${80} ${ex + 8},${ex < 100 ? 82.5 : 83.5}" stroke="${hair}" stroke-width="1.8" fill="none" stroke-linecap="round"/>`;
+  }
+  g += `<path d="M96,92 Q95,104 92,110 Q94,115 100,115.5 Q106,115 108,110 Q105,104 104,92" fill="none" stroke="${shade(skin, -.35)}" stroke-width=".9" opacity=".5"/>`;
+  g += `<ellipse cx="95.5" cy="113" rx="2.2" ry="1.1" fill="#5a3226" opacity=".7"/><ellipse cx="104.5" cy="113" rx="2.2" ry="1.1" fill="#5a3226" opacity=".7"/>`;
+  if (lt !== 'rim') g += `<ellipse cx="${lt === 'butterfly' ? 100 : 98.5}" cy="109" rx="2" ry="1.4" fill="#fff" opacity=".25"/>`;
+  g += `<path d="M90,125 Q95,122 100,123.4 Q105,122 110,125 Q105,126.2 100,126 Q95,126.2 90,125 Z" fill="#a85f52"/><path d="M90.5,125.2 Q100,131.5 109.5,125.2 Q100,127.4 90.5,125.2 Z" fill="#bd7564"/>`;
+  return `<g transform="translate(${r1(x)},${r1(y)}) scale(${r1(mir * s * 1000) / 1000},${r1(s * 1000) / 1000}) translate(-100,-100)">${g}</g>`;
+};
+/* a ball on a table: shows form (light, shadow side, cast shadow) */
+DRAW.ball = (e, c) => {
+  const { x, y, r } = e, col = e.c || '#d8573c', soft = e.soft ?? 1;
+  const L = lightDir(c, x);
+  const sh = `<ellipse cx="${r1(x - L * r * .9)}" cy="${r1(y + r * .92)}" rx="${r1(r * 1.25)}" ry="${r1(r * .26)}" fill="#000" opacity="${soft > 3 ? .3 : .55}" filter="${BLUR(c, soft > 3 ? soft : .8)}"/>`;
+  const body = rg(c, [[0, shade(col, .55)], [.25, shade(col, .15)], [.65, col], [.9, shade(col, -.55)], [1, shade(col, -.4)]], L > 0 ? .68 : .32, .3, soft > 3 ? .85 : .72);
+  return sh + `<circle cx="${x}" cy="${y}" r="${r}" fill="${body}"/>`;
+};
+/* stars; trail: degrees each star turns around the pole during the exposure */
+DRAW.stars = (e, c) => {
+  const R = srng(e.seed || 5), n = e.n || 160, y1 = e.y1 ?? 150, px = e.px ?? 60, py = e.py ?? -40;
+  let s = '';
+  for (let k = 0; k < n; k++) {
+    const x = R() * 320 - 10, y = R() * (y1 + 10) - 10, b = Math.pow(R(), 3), r = .35 + b * 1.1, o = .35 + R() * .6;
+    if (e.trail) {
+      const d = Math.hypot(x - px, y - py), a0 = Math.atan2(y - py, x - px), a1 = a0 + e.trail * Math.PI / 180;
+      s += `<path d="M${r1(x)},${r1(y)} A${r1(d)},${r1(d)} 0 0 1 ${r1(px + Math.cos(a1) * d)},${r1(py + Math.sin(a1) * d)}" stroke="#eef2ff" stroke-width="${r1(r * .9)}" stroke-opacity="${r1(o * 100) / 100}" fill="none" stroke-linecap="round"/>`;
+    } else {
+      s += `<circle cx="${r1(x)}" cy="${r1(y)}" r="${r1(r)}" fill="#f4f6ff" opacity="${r1(o * 100) / 100}"/>`;
+      if (b > .45) s += `<circle cx="${r1(x)}" cy="${r1(y)}" r="${r1(r * 3)}" fill="#cdd8ff" opacity=".15"/>`;
+    }
+  }
+  return s;
+};
+DRAW.milky = (e, c) => {
+  const R = srng(9), cx = e.x ?? 170, cy = e.y ?? 70, a = e.a ?? -32;
+  let dots = '';
+  for (let k = 0; k < 380; k++) { const u = (R() - .5) * 2, v = (R() + R() + R() - 1.5) * 14; dots += `<circle cx="${r1(cx + u * 210)}" cy="${r1(cy + v)}" r="${r1(.25 + R() * .5)}" fill="#fff" opacity="${r1((.3 + R() * .5) * 100) / 100}"/>`; }
+  return `<g transform="rotate(${a} ${cx} ${cy})"><ellipse cx="${cx}" cy="${cy}" rx="230" ry="30" fill="#b9c2e6" opacity=".22" filter="${BLUR(c, 12)}"/><ellipse cx="${cx + 20}" cy="${cy}" rx="120" ry="13" fill="#f2e7d8" opacity=".3" filter="${BLUR(c, 7)}"/>${dots}<path d="M${cx - 200},${cy + 2} Q${cx - 60},${cy - 5} ${cx + 30},${cy + 3} T${cx + 220},${cy}" stroke="#0b0f1f" stroke-width="5" fill="none" opacity=".55" filter="${BLUR(c, 2.5)}"/></g>`;
+};
+/* a glowing line of light (light painting, sparklers) */
+DRAW.lightline = (e, c) => {
+  const col = e.c || '#7fd8ff', w = e.w || 2, d = e.d;
+  return `<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${d}" stroke="${col}" stroke-width="${w * 6}" opacity=".3" filter="${BLUR(c, w * 2.5)}"/><path d="${d}" stroke="${col}" stroke-width="${w * 1.8}" opacity=".9" filter="${BLUR(c, .7)}"/><path d="${d}" stroke="#fff" stroke-width="${w * .6}"/></g>`;
+};
+DRAW.rain = (e, c) => {
+  const R = srng(e.seed || 3), n = e.n || 120, a = (e.a ?? 12) * Math.PI / 180, len = e.len || 12;
+  let s = '';
+  for (let k = 0; k < n; k++) { const x = R() * 340 - 20, y = R() * 220 - 10, l = len * (.6 + R() * .8); s += `<path d="M${r1(x)},${r1(y)} l${r1(-Math.sin(a) * l)},${r1(Math.cos(a) * l)}" stroke="#e6eef6" stroke-width="${r1(.4 + R() * .5)}" opacity="${r1((.18 + R() * .35) * 100) / 100}"/>`; }
+  return `<g stroke-linecap="round">${s}</g>`;
+};
+DRAW.snowfall = (e, c) => {
+  const R = srng(e.seed || 4), n = e.n || 90;
+  let s = '', big = '';
+  for (let k = 0; k < n; k++) { const x = R() * 310 - 5, y = R() * 210 - 5, b = R(); if (b > .9) big += `<circle cx="${r1(x)}" cy="${r1(y)}" r="${r1(2.5 + b * 2)}" fill="#fff" opacity=".7"/>`; else s += `<circle cx="${r1(x)}" cy="${r1(y)}" r="${r1(.5 + b * 1.4)}" fill="#fff" opacity="${r1((.5 + R() * .45) * 100) / 100}"/>`; }
+  return s + `<g filter="${BLUR(c, 1.6)}">${big}</g>`;
+};
+/* a band of mist (y = its middle) or, with full, a veil over everything */
+DRAW.fog = (e, c) => {
+  const col = e.c || '#e8ecef', o = e.o ?? .7;
+  if (e.full) return `<rect x="-400" y="-400" width="1100" height="1100" fill="${lg(c, [[0, col, o * .55], [1, col, o]], 0, 0, 0, 1)}"/>`;
+  const h = e.h || 30;
+  return `<rect x="-400" y="${r1(e.y - h)}" width="1100" height="${r1(h * 2)}" fill="${lg(c, [[0, col, 0], [.5, col, o], [1, col, 0]], 0, e.y - h, 0, e.y + h, true)}"/>`;
+};
+/* reflections on a window you're shooting through */
+DRAW.glare = (e, c) => `<g opacity="${e.o ?? .45}" style="mix-blend-mode:screen">${drawEls(e.els || [], c)}</g>` + (e.streak === false ? '' : `<path d="M40,-10 L110,-10 L10,210 L-60,210 Z M150,-10 L170,-10 L70,210 L50,210 Z" fill="#fff" opacity=".1" filter="${BLUR(c, 3)}"/>`);
+/* plain white or colored backdrop with a gentle falloff (studio paper) */
+DRAW.studio = (e, c) => { const dark = hexRGB(e.c || '#eeeae3').reduce((a, b) => a + b, 0) < 150; return `<rect x="-400" y="-400" width="1100" height="1100" fill="${e.c || '#eeeae3'}"/><rect x="-10" y="-10" width="320" height="220" fill="${rg(c, [[0, '#fff', e.hi ?? (dark ? .04 : .25)], [1, '#000', e.lo ?? (dark ? .3 : .18)]], e.cx ?? .4, .45, .75)}"/>`; };
+/* the zone system scale */
+DRAW.zones = (e, c) => {
+  const vals = [0, 26, 42, 63, 89, 119, 146, 175, 203, 230, 255], ro = ['0', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+  let s = PANEL;
+  const w = 25.2, x0 = 150 - w * 5.5;
+  vals.forEach((v, i) => {
+    const x = x0 + i * w;
+    s += `<rect x="${r1(x)}" y="72" width="${r1(w)}" height="58" fill="rgb(${v},${v},${v})"/>` + TXT(x + w / 2, 146, ro[i], { s: 9, c: '#b9bcc4' });
+  });
+  s += `<rect x="${r1(x0)}" y="72" width="${r1(w * 11)}" height="58" fill="none" stroke="#000" stroke-opacity=".4"/>`;
+  const lab = [[0, 'Black'], [3, 'Dark detail'], [5, 'Middle gray'], [7, 'Light detail'], [10, 'White']];
+  for (const [i, t] of lab) { const x = x0 + i * w + w / 2, y = i === 5 ? 46 : 60; s += TXT(x, y, t, { s: 8.5 }) + `<path d="M${r1(x)},${y + 4} L${r1(x)},70" stroke="#eeece6" stroke-opacity=".5"/>`; }
+  s += TXT(x0 + 6 * w + w / 2, 166, 'Light skin', { s: 8.5, c: '#ffd23f' }) + `<path d="M${r1(x0 + 6.5 * w)},152 L${r1(x0 + 6.5 * w)},157" stroke="#ffd23f"/>`;
+  s += TXT(150, 24, 'Each zone is one stop brighter than the last', { s: 10, w: 600 });
+  return s;
+};
+/* a colour wheel with the hues of a scheme marked */
+DRAW.hues = (e, c) => {
+  const cx = e.x ?? 150, cy = e.y ?? 100, R0 = e.r ?? 70, R1 = R0 * .62;
+  let s = '';
+  for (let k = 0; k < 24; k++) {
+    const a0 = (k / 24) * 2 * Math.PI - Math.PI / 2, a1 = ((k + 1) / 24) * 2 * Math.PI - Math.PI / 2;
+    const p = (a, r) => `${r1(cx + Math.cos(a) * r)},${r1(cy + Math.sin(a) * r)}`;
+    s += `<path d="M${p(a0, R1)} L${p(a0, R0)} A${R0},${R0} 0 0 1 ${p(a1, R0)} L${p(a1, R1)} A${R1},${R1} 0 0 0 ${p(a0, R1)} Z" fill="hsl(${k * 15},62%,52%)" stroke="hsl(${k * 15},62%,52%)" stroke-width=".5"/>`;
+  }
+  const m = (e.marks || []).map((h) => { const a = h / 360 * 2 * Math.PI - Math.PI / 2, r = (R0 + R1) / 2; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; });
+  if (m.length > 1) s += `<path d="M${m.map((q) => q.map(r1).join(',')).join(' L')}${m.length > 2 ? ' Z' : ''}" fill="none" stroke="#fff" stroke-width="1.6" stroke-opacity=".85"/>`;
+  s += m.map(([x, y]) => `<circle cx="${r1(x)}" cy="${r1(y)}" r="5" fill="none" stroke="#fff" stroke-width="2"/><circle cx="${r1(x)}" cy="${r1(y)}" r="5" fill="none" stroke="#000" stroke-opacity=".4" stroke-width=".8"/>`).join('');
+  return s;
+};
+
+/* umbrellas seen from straight above */
+DRAW.umbrellas = (e, c) => (e.list || []).map(([x, y, r, col]) => {
+  let s = shadowEl(c, x + r * .25, y + r * .3, r * 1.02, r * .95, .35) + `<circle cx="${x}" cy="${y}" r="${r}" fill="${rg(c, [[0, shade(col, .25)], [1, shade(col, -.25)]], .4, .4, .7)}"/>`;
+  for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; s += `<path d="M${x},${y} L${r1(x + Math.cos(a) * r)},${r1(y + Math.sin(a) * r)}" stroke="${shade(col, -.35)}" stroke-width="${r1(r * .04)}" opacity=".6"/>`; }
+  return s + `<circle cx="${x}" cy="${y}" r="${r1(r * .07)}" fill="#222"/>`;
+}).join('');
+/* footprints in snow along a list of points */
+DRAW.prints = (e, c) => {
+  const pts = e.pts; let s = '';
+  for (let i = 0; i < pts.length; i++) {
+    const [x, y] = pts[i], [nx, ny] = pts[Math.min(i + 1, pts.length - 1)], [px, py] = pts[Math.max(i - 1, 0)];
+    const a = Math.atan2(ny - py, nx - px), side = i % 2 ? 1 : -1, sz = 1 + (y - 100) / 40;
+    const ox = -Math.sin(a) * 2.4 * sz * side, oy = Math.cos(a) * 2.4 * sz * side * .4;
+    s += `<ellipse cx="${r1(x + ox)}" cy="${r1(y + oy)}" rx="${r1(1.7 * sz)}" ry="${r1(.8 * sz)}" fill="#8fa3b8" opacity=".75" transform="rotate(${r1(a * 57.3)} ${r1(x + ox)} ${r1(y + oy)})"/>`;
+  }
+  return `<g filter="${BLUR(c, .5)}">${s}</g>`;
+};
+DRAW.rainbow = (e, c) => {
+  const cols = ['#ff5a4e', '#ffa64d', '#ffe36a', '#7ddc6a', '#5fb4ff', '#7a6cff'];
+  return `<g opacity="${e.o ?? .45}" filter="${BLUR(c, 1.8)}" fill="none">${cols.map((col, i) => `<circle cx="${e.x}" cy="${e.y}" r="${e.r - i * 4}" stroke="${col}" stroke-width="4.2"/>`).join('')}</g>`;
+};
+/* out-of-focus lights */
+DRAW.bokeh = (e, c) => {
+  const R = srng(e.seed || 7), cols = e.cols || ['#ffcf86', '#ff7a5a', '#86c8ff', '#fff2c4'];
+  let s = '';
+  for (let k = 0; k < (e.n || 24); k++) { const r = 6 + R() * (e.r || 16); s += `<circle cx="${r1(R() * 320 - 10)}" cy="${r1((e.y0 ?? 0) + R() * ((e.y1 ?? 200) - (e.y0 ?? 0)))}" r="${r1(r)}" fill="${cols[k % cols.length]}" opacity="${r1((.25 + R() * .4) * 100) / 100}"/>`; }
+  return `<g filter="${BLUR(c, e.blur ?? 1.2)}">${s}</g>`;
+};
+
+/* double exposure: els show only inside the shape of mask (drawn as a white silhouette) */
+DRAW.dexp = (e, c) => {
+  const mid = c.id + 'dm' + (c.n++), wid = filt(c, 'white', '<feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0"/>', 'x="-5%" y="-5%" width="110%" height="110%"');
+  c.defs.push(`<mask id="${mid}" maskUnits="userSpaceOnUse" x="-100" y="-100" width="500" height="400"><g filter="${wid}">${drawEls(e.mask, c)}</g></mask>`);
+  return `<g mask="url(#${mid})">${drawEls(e.els, c)}</g>` + (e.ghost === false ? '' : `<g opacity="${e.ghost ?? .28}" style="mix-blend-mode:multiply">${drawEls(e.mask, c)}</g>`);
+};
+/* a bare winter tree: trunk and recursive branches */
+DRAW.bare = (e, c) => {
+  const R = srng(e.seed || 11), col = e.c || '#2c3236', snow = e.snow;
+  let s = '';
+  const br = (x, y, a, len, w, d) => {
+    const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len, mx = (x + x2) / 2 + (R() - .5) * len * .2, my = (y + y2) / 2;
+    s += `<path d="M${r1(x)},${r1(y)} Q${r1(mx)},${r1(my)} ${r1(x2)},${r1(y2)}" stroke="${col}" stroke-width="${r1(w)}" stroke-linecap="round" fill="none"/>`;
+    if (snow && w > .9 && w < 5) s += `<path d="M${r1(x)},${r1(y - w * .4)} Q${r1(mx)},${r1(my - w * .4)} ${r1(x2)},${r1(y2 - w * .4)}" stroke="#fff" stroke-width="${r1(w * .35)}" stroke-linecap="round" fill="none" opacity=".75"/>`;
+    if (d <= 0) return;
+    const n = d > 2 ? 2 : 2 + (R() > .5);
+    for (let i = 0; i < n; i++) br(x2, y2, a + (i - (n - 1) / 2) * (.62 + R() * .3) + (R() - .5) * .25, len * (.68 + R() * .12), w * .64, d - 1);
+  };
+  const h = e.h || 80;
+  br(e.x, e.y, -Math.PI / 2 + (R() - .5) * .08, h * .32, h * .075, 6);
+  return shadowEl(c, e.x, e.y, h * .25, 2.5, .25) + s;
 };
